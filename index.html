@@ -591,10 +591,6 @@ html:root[data-skin] #psOv .card{background:var(--bg)!important}
 html:root[data-skin] #wizOv .card{background:var(--bg)!important}
 .tpre{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}.tpre button{width:auto;padding:10px 16px}
 </style>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js" crossorigin>
 </head>
 <body>
 <header><div class="top"><div><h1>לוח המשמרות שלי</h1><p id="cycleDesc"></p></div><div class="hbtns"><button class="icon" id="openDocs" aria-label="תלושים וחשבוניות">📄 תלושים</button><button class="icon" id="openSettings" aria-label="הגדרות">⚙ הגדרות</button><button class="icon" id="theme" aria-label="החלפת מצב תצוגה">☾ מצב לילה</button></div></div></header>
@@ -688,7 +684,7 @@ html:root[data-skin] #wizOv .card{background:var(--bg)!important}
 <div class="grid3"><div><label for="sWeight">משקל גופן</label><select id="sWeight"><option value="400">רגיל</option><option value="500">בינוני</option><option value="700">מודגש</option></select></div><div><label for="sItalic">סגנון</label><select id="sItalic"><option value="normal">רגיל</option><option value="italic">נטוי (Italic)</option></select></div></div>
 <h3 data-tab="look">צבעים</h3>
 <div class="grid3"><div><label for="cMorning">בוקר</label><input type="color" id="cMorning"></div><div><label for="cNight">לילה</label><input type="color" id="cNight"></div><div><label for="cOff">חופש</label><input type="color" id="cOff"></div><div><label for="cHol">חגים</label><input type="color" id="cHol"></div><div><label for="cLeave">חופש / חג / מחלה</label><input type="color" id="cLeave"></div></div>
-<div class="grid3" style="margin-top:10px"><div><label for="sIconM">אייקון בוקר</label><select id="sIconM" class="icsel"><option value="">☀</option><option value="🌙">🌙</option><option value="☀">☀</option><option value="☾">☾</option><option value="✨">✨</option><option value="⭐">⭐</option><option value="🌟">🌟</option><option value="☕">☕</option><option value="⚡">⚡</option><option value="🛠">🛠</option><option value="🚗">🚗</option><option value="⚕">⚕</option><option value="🏠">🏠</option><option value="📞">📞</option><option value="◆">◆</option><option value="★">★</option></select></div><div><label for="sIconN">אייקון לילה</label><select id="sIconN" class="icsel"><option value="">☾</option><option value="🌙">🌙</option><option value="☀">☀</option><option value="☾">☾</option><option value="✨">✨</option><option value="⭐">⭐</option><option value="🌟">🌟</option><option value="☕">☕</option><option value="⚡">⚡</option><option value="🛠">🛠</option><option value="🚗">🚗</option><option value="⚕">⚕</option><option value="🏠">🏠</option><option value="📞">📞</option><option value="◆">◆</option><option value="★">★</option></select></div></div>
+<div class="grid3" style="margin-top:10px"><div><label for="sIconM">אייקון בוקר</label><select id="sIconM" class="icsel"><option value="">☀</option><option value="🌙">🌙</option><option value="☀">☀</option><option value="☾">☾</option><option value="✨">✨</option><option value="⭐">⭐</option><option value="🌟">🌟</option><option value="☕">☕</option><option value="⚡">⚡</option><option value="🛠">🛠</option><option value="🚗">🚗</option><option value="⚕">⚕</option><option value="🏠">🏠</option><option value="📞">📞</option><option value="◆">◆</option><option value="★">★</option></select></div><div><label for="sIconN">אייקון לילה</label><select id="sIconN" class="icsel"><option value="">✨</option><option value="🌙">🌙</option><option value="☀">☀</option><option value="☾">☾</option><option value="✨">✨</option><option value="⭐">⭐</option><option value="🌟">🌟</option><option value="☕">☕</option><option value="⚡">⚡</option><option value="🛠">🛠</option><option value="🚗">🚗</option><option value="⚕">⚕</option><option value="🏠">🏠</option><option value="📞">📞</option><option value="◆">◆</option><option value="★">★</option></select></div></div>
 <button id="resetColors" style="margin-top:10px">אפס צבעים</button>
 <h3 data-tab="shifts">מחזור המשמרות</h3>
 <p class="note">בחר איך מוגדרים ימי העבודה שלך. אפשר לשנות בכל רגע והלוח מתעדכן מיד.</p>
@@ -850,7 +846,6 @@ html:root[data-skin] #wizOv .card{background:var(--bg)!important}
 </section></div>
 <div class="ov" id="typeOv" hidden><section class="card sheet">
 <h3 id="typeTitle">סוג משמרת</h3>
-<div id="typePresets" hidden><p class="note">הוספה מהירה</p><div class="tpre" id="typePresetBtns"></div><p class="note">או הגדר סוג משמרת משלך:</p></div>
 <div class="row"><label for="typeName">שם</label><input type="text" id="typeName" maxlength="20"></div>
 <label>אייקון</label>
 <div class="icons" id="typeIcons"></div>
@@ -884,9 +879,9 @@ const BUILTIN=['בוקר','לילה','חופש'];const evName=()=>({he:'ערב',
 function typeKnown(x){return BUILTIN.includes(x)||!!customOf(x)}
 function syncTypes(){
  if(!Array.isArray(S.customTypes))S.customTypes=[];else S.customTypes=S.customTypes.slice();
- S.customTypes.forEach(c=>{if(c.id==='cevening'&&['משמרת ערב','Evening shift','Вечерняя смена'].includes(c.name))c.name=evName()});
+ S.customTypes.forEach(c=>{if(c.id==='cevening'){if(['משמרת ערב','Evening shift','Вечерняя смена'].includes(c.name))c.name=evName();if(['☾','🌇','🌅'].includes(c.icon))c.icon='🌙'}});
  if(S.blocks.some(b=>b.t==='אחר')){const id='cother';if(!customOf(id))S.customTypes.push({id,name:S.otherName||'אחר',icon:'◆',color:S.cOther||'#ff7ab8'});S.blocks.forEach(b=>{if(b.t==='אחר')b.t=id});S.otherName=null;S.cOther=null}
- for(const k of Object.keys(cls))if(!BUILTIN.includes(k))delete cls[k];for(const k of Object.keys(symbols))if(!BUILTIN.includes(k))delete symbols[k];for(const k of Object.keys(SYM))if(!BUILTIN.includes(k))delete SYM[k];symbols['בוקר']=SYM['בוקר']=S.iconM||'☀';symbols['לילה']=SYM['לילה']=S.iconN||'☾';
+ for(const k of Object.keys(cls))if(!BUILTIN.includes(k))delete cls[k];for(const k of Object.keys(symbols))if(!BUILTIN.includes(k))delete symbols[k];for(const k of Object.keys(SYM))if(!BUILTIN.includes(k))delete SYM[k];symbols['בוקר']=SYM['בוקר']=S.iconM||'☀';symbols['לילה']=SYM['לילה']=S.iconN||'✨';
  let css='';S.customTypes.forEach(c=>{cls[c.id]='ct_'+c.id;symbols[c.id]=c.icon;SYM[c.id]=c.icon;const bg=rgba(c.color||'#ff7ab8',.55);css+=`.day.ct_${c.id},.pill.ct_${c.id},.seq .ct_${c.id},.chip.ct_${c.id},.week button.ct_${c.id},.cyc .ct_${c.id}{background:${bg};color:var(--daytext)}`});
  let st=document.getElementById('ctStyle');if(!st){st=document.createElement('style');st.id='ctStyle';document.head.appendChild(st)}st.textContent=css;try{renderCtList()}catch(e){}}
 function SL(s){if(s==='ריק')return t('אין משמרת');const c=customOf(s);if(c)return c.name;return (SLN[s]||{})[LANG]||s}
@@ -940,9 +935,9 @@ function safeLoad(key,fallback){try{let value=localStorage.getItem(key);return v
 function safeSave(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){/* Storage may be unavailable; app remains usable for this session. */}}
 let secondDays=safeLoad('extraWages',[]);if(!Array.isArray(secondDays))secondDays=[];
 let intelDays=safeLoad('intelExtras',[]);if(!Array.isArray(intelDays))intelDays=[];
-let UID=null,USER_EMAIL='',LOADED=false,PENDING=false,EDITED=false,SYNCGEN=0,saveTimer=null,MODE='wait';
+let UID=null,USER_EMAIL='',LOADED=false,PENDING=false,saveTimer=null,MODE='wait';
 function setSync(st){let e=$('syncStatus');if(!e)return;e.textContent=!UID?'':st==='saving'?t('שומר...'):st==='err'?t('שגיאת שמירה. בדוק חיבור ונסה שוב.'):t('נשמר בענן ✓')}
-function persist(){if(MODE==='local'){safeSave('shiftSettings',S);safeSave('extraWages',secondDays);safeSave('intelExtras',intelDays);return}if(MODE!=='cloud'||!UID)return;if(!LOADED)return;EDITED=true;PENDING=true;setSync('saving');clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await window.cloud.save(UID,{settings:S,second:secondDays,intel:intelDays});PENDING=false;setSync('ok')}catch(e){PENDING=false;setSync('err')}},700)}
+function persist(){if(MODE==='local'){safeSave('shiftSettings',S);safeSave('extraWages',secondDays);safeSave('intelExtras',intelDays);return}if(MODE!=='cloud'||!UID)return;if(!LOADED)return;PENDING=true;setSync('saving');clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await window.cloud.save(UID,{settings:S,second:secondDays,intel:intelDays});PENDING=false;setSync('ok')}catch(e){PENDING=false;setSync('err')}},700)}
 function saveAll(){persist()}
 let BASE=0,SHIFT_LEN=12,P125=1.25,P150=1.5;
 /* Pay tiers per 12h shift, as % of hourly rate, derived from the Oct-2026 payslip */
@@ -1159,15 +1154,13 @@ let tdraft=null,tcb=null;
 function typePaint(){
  $('typeIcons').innerHTML=ICONS.map(i=>`<button type="button" data-i="${i}" class="${i===tdraft.icon?'sel':''}">${i}</button>`).join('');
  $('typePrev').innerHTML=`<span style="background:${rgba($('typeColor').value,.55)}">${tdraft.icon} ${$('typeName').value.trim()||t('סוג משמרת')}</span>`}
-function presetList(){const L=[];if(!customOf('cevening'))L.push(['e','🌙 '+evName()]);if(offB('בוקר'))L.push(['m',(S.iconM||'☀')+' '+SL('בוקר')]);if(offB('לילה'))L.push(['n',(S.iconN||'☾')+' '+SL('לילה')]);return L}
-function addPreset(k){let id;S.customTypes=Array.isArray(S.customTypes)?S.customTypes.slice():[];
- if(k==='e'){id='cevening';S.customTypes.push({id,name:evName(),icon:'🌙',color:'#ff9f5a',start:'15:00',end:'23:00',pay:'auto',rate:null})}
+function presetList(){const L=[];if(!customOf('cevening'))L.push(['e','🌙 '+evName()]);if(offB('בוקר'))L.push(['m',(S.iconM||'☀')+' '+SL('בוקר')]);if(offB('לילה'))L.push(['n',(S.iconN||'✨')+' '+SL('לילה')]);return L}
+function ensurePreset(k){let id;S.customTypes=Array.isArray(S.customTypes)?S.customTypes.slice():[];
+ if(k==='e'){id='cevening';if(!customOf(id))S.customTypes.push({id,name:evName(),icon:'🌙',color:'#ff9f5a',start:'15:00',end:'23:00',pay:'auto',rate:null})}
  else{id=k==='m'?'בוקר':'לילה';S.offB=(S.offB||[]).filter(x=>x!==id);if(!S.offB.length)S.offB=null}
- $('typeOv').hidden=true;changed();renderCtList();if(tcb)tcb(id)}
-$('typePresetBtns').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)addPreset(b.dataset.k)});
+ changed();renderCtList();return id}
 function openType(id,cb){
  const c=id&&customOf(id);tcb=cb||null;
- {const L=c?[]:presetList();$('typePresets').hidden=!L.length;$('typePresetBtns').innerHTML=L.map(([k,l])=>`<button type="button" data-k="${k}">${l}</button>`).join('')}
  tdraft=c?{id:c.id,icon:c.icon}:{id:null,icon:'★'};
  $('typeTitle').textContent=t(c?'עריכת סוג משמרת':'סוג משמרת חדש');$('typeName').value=c?c.name:'';$('typeColor').value=c?c.color:'#ff7ab8';$('typeDel').hidden=!c;
  $('typePay').value=c&&c.pay||'auto';$('typeRate').value=c&&c.rate||'';$('typeRateRow').style.display=$('typePay').value==='hourly'?'':'none';typePaint();$('typeOv').hidden=false;setTimeout(()=>{if(!c)$('typeName').focus()},50)}
@@ -1192,12 +1185,12 @@ $('btnAddType').onclick=()=>openType(null);
 $('ctTimes').addEventListener('change',e=>{const i=e.target,c=i.dataset&&i.dataset.id&&customOf(i.dataset.id);if(c){c[i.dataset.f]=i.value||c[i.dataset.f];changed()}});
 /* weekly */
 function wkPaint(){
- $('weekChips').innerHTML=allTypes().map(x=>`<button type="button" class="chip ${cls[x]}${x===brush?' sel':''}" data-b="${x}">${symbols[x]} ${SL(x).replace(/</g,'&lt;')}</button>`).join('')+`<button type="button" class="chip" data-b="__add">＋ ${t('הוסף סוג משמרת')}</button>`;
+ $('weekChips').innerHTML=allTypes().map(x=>`<button type="button" class="chip ${cls[x]}${x===brush?' sel':''}" data-b="${x}">${symbols[x]} ${SL(x).replace(/</g,'&lt;')}</button>`).join('')+presetList().map(([k,l])=>`<button type="button" class="chip" data-b="__p_${k}">＋ ${l}</button>`).join('')+`<button type="button" class="chip" data-b="__add">＋ ${t('הוסף סוג משמרת')}</button>`;
  $('weekGrid').innerHTML=wk.map((x,w)=>`<button type="button" class="${cls[x]}" data-w="${w}"><b>${dayName(w)}</b><span>${symbols[x]}</span><span class="sl">${SL(x).replace(/</g,'&lt;')}</span></button>`).join('')}
 $('btnWeek').onclick=()=>{
  wk=[];if(S.cycleMode==='week'&&names.length===7){for(let w=0;w<7;w++){let d=new Date();while(d.getDay()!==w)d.setDate(d.getDate()+1);wk.push(shift(d))}}else {const w0=allTypes().filter(x=>x!=='חופש')[0]||'בוקר';wk=[w0,w0,w0,w0,w0,'חופש','חופש']};
  brush='בוקר';wkPaint();$('weekOv').hidden=false};
-$('weekChips').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;if(b.dataset.b==='__add'){openType(null,id=>{if(id)brush=id;wkPaint()});return}brush=b.dataset.b;wkPaint()});
+$('weekChips').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;if(b.dataset.b==='__add'){openType(null,id=>{if(id)brush=id;wkPaint()});return}if(b.dataset.b.startsWith('__p_')){brush=ensurePreset(b.dataset.b.slice(4));wkPaint();return}brush=b.dataset.b;wkPaint()});
 $('weekGrid').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;wk[Number(b.dataset.w)]=brush;wkPaint()});
 $('weekCancel').onclick=()=>{$('weekOv').hidden=true;fillSettings();applySettings()};
 $('weekOk').onclick=()=>{S.blocks=compress(wk);S.cycleMode='week';let d=new Date();d.setDate(d.getDate()-d.getDay());S.anchor=key(d);$('weekOv').hidden=true;fillSettings();changed()};
@@ -1205,7 +1198,7 @@ $('weekOk').onclick=()=>{S.blocks=compress(wk);S.cycleMode='week';let d=new Date
 const workTypes=()=>allTypes().filter(x=>x!=='חופש');
 function cycPaint(){
  $('cycWork').value=cw.length;$('cycOff').value=co;
- $('cycTypes').innerHTML=cw.map((x,i)=>`<div class="crow"><span>${t('יום עבודה {n}',{n:i+1})}</span><select data-i="${i}">${workTypes().map(ty=>`<option value="${ty}"${ty===x?' selected':''}>${symbols[ty]} ${SL(ty).replace(/</g,'&lt;')}</option>`).join('')}<option value="__add">＋ ${t('הוסף סוג משמרת')}</option></select></div>`).join('');
+ $('cycTypes').innerHTML=cw.map((x,i)=>`<div class="crow"><span>${t('יום עבודה {n}',{n:i+1})}</span><select data-i="${i}">${workTypes().map(ty=>`<option value="${ty}"${ty===x?' selected':''}>${symbols[ty]} ${SL(ty).replace(/</g,'&lt;')}</option>`).join('')}${presetList().map(([k,l])=>`<option value="__p_${k}">＋ ${l}</option>`).join('')}<option value="__add">＋ ${t('הוסף סוג משמרת')}</option></select></div>`).join('');
  $('cycPrev').innerHTML=[...cw,...Array(co).fill('חופש')].map(n=>`<span class="${cls[n]}">${symbols[n]}</span>`).join('')}
 $('btnCycle').onclick=()=>{
  const L=names.slice();let i=0;while(i<L.length&&L[i]!=='חופש')i++;const w=L.slice(0,i),rest=L.slice(i);
@@ -1213,7 +1206,7 @@ $('btnCycle').onclick=()=>{
  $('sAnchor').value=S.anchor||DEF.anchor;cycPaint();$('cycOv').hidden=false};
 $('cycWork').addEventListener('input',()=>{let n=Math.round(Number($('cycWork').value));if(!(n>=1&&n<=14))return;while(cw.length<n)cw.push(cw[cw.length-1]||'בוקר');cw.length=n;cycPaint()});
 $('cycOff').addEventListener('input',()=>{let n=Math.round(Number($('cycOff').value));if(!(n>=0&&n<=14))return;co=n;cycPaint()});
-$('cycTypes').addEventListener('change',e=>{const s0=e.target.closest('select');if(!s0)return;const i=Number(s0.dataset.i);if(s0.value==='__add'){openType(null,id=>{if(id)cw[i]=id;cycPaint()});return}cw[i]=s0.value;cycPaint()});
+$('cycTypes').addEventListener('change',e=>{const s0=e.target.closest('select');if(!s0)return;const i=Number(s0.dataset.i);if(s0.value.startsWith('__p_')){cw[i]=ensurePreset(s0.value.slice(4));cycPaint();return}if(s0.value==='__add'){openType(null,id=>{if(id)cw[i]=id;cycPaint()});return}cw[i]=s0.value;cycPaint()});
 $('cycCancel').onclick=()=>{$('cycOv').hidden=true;fillSettings();applySettings()};
 $('cycOk').onclick=()=>{S.blocks=compress([...cw,...Array(co).fill('חופש')]);S.cycleMode='cycle';if($('sAnchor').value)S.anchor=$('sAnchor').value;$('cycOv').hidden=true;fillSettings();changed()};
 
@@ -1436,13 +1429,9 @@ function localData(){let st=safeLoad('shiftSettings',null),a=safeLoad('extraWage
 function clearLocal(){['shiftSettings','extraWages','intelExtras'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
 async function handleUser(u){
 if(!u){UID=null;LOADED=false;MODE='wait';USER_EMAIL='';freshState(false);applySettings();render();setAuthMode('in');authShow('form');return}
-UID=u.uid;MODE='cloud';USER_EMAIL=u.email||'';LOADED=false;EDITED=false;const gen=++SYNCGEN;
-let cached=null;try{if(window.cloud.loadCache)cached=await window.cloud.loadCache(UID)}catch(e){}
-if(cached){adopt(cached);LOADED=true;authHide();applySettings();render();setSync('ok');
- window.cloud.load(UID).then(d=>{if(gen!==SYNCGEN||!d||EDITED||PENDING)return;if(!$('settingsOv').hidden||!$('wizOv').hidden)return;if(d.updatedAt&&cached.updatedAt&&d.updatedAt===cached.updatedAt)return;adopt(d);applySettings();render();setSync('ok')}).catch(()=>{});
- if(!S.setupDone)window.openWizard();return}
+UID=u.uid;MODE='cloud';USER_EMAIL=u.email||'';LOADED=false;
 authShow('loading',t('טוען את הנתונים שלך...'));
-try{let d=await Promise.race([window.cloud.load(UID),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),window.__loadTimeout||15000))]),isNew=false;
+try{let d=await window.cloud.load(UID),isNew=false;
 if(d)adopt(d);else{isNew=true;let loc=localData();
 if(loc&&confirm(t('נמצאו נתונים שנשמרו במכשיר הזה בגרסה ללא חשבון. לייבא אותם לחשבון?'))){adopt(loc);S.setupDone=true;clearLocal()}else freshState(true)}
 LOADED=true;if(isNew)persist();authHide();applySettings();render();setSync('ok');if(!S.setupDone)window.openWizard()
@@ -1469,7 +1458,6 @@ signIn:(e,p)=>Au.signInWithEmailAndPassword(auth,e,p),
 signUp:(e,p)=>Au.createUserWithEmailAndPassword(auth,e,p),
 reset:e=>Au.sendPasswordResetEmail(auth,e),
 signOut:()=>Au.signOut(auth),
-loadCache:async uid=>{const sn=await Fs.getDocFromCache(Fs.doc(db,'users',uid));return sn.exists()?sn.data():null},
 load:async uid=>{const sn=await Fs.getDoc(Fs.doc(db,'users',uid));return sn.exists()?sn.data():null},
 save:(uid,d)=>Fs.setDoc(Fs.doc(db,'users',uid),Object.assign({},d,{updatedAt:Date.now()}))};
 }catch(e){console.error('Firebase load failed',e);window.cloudFailed=true}
@@ -2002,7 +1990,7 @@ function fill(){$('wJob').value=S.jobName||'';$('wRate').value=S.rate||'';$('wPa
  if(S.setupDone){
   if(!offB('בוקר'))addCard('m',{st:S.mStart,en:S.mEnd,co:S.cMorning,ic:S.iconM||'☀'});
   const ev=customOf('cevening');if(ev)addCard('e',{st:ev.start,en:ev.end,co:ev.color,ic:ev.icon});
-  if(!offB('לילה'))addCard('n',{st:S.nStart,en:S.nEnd,co:S.cNight,ic:S.iconN||'☾'});
+  if(!offB('לילה'))addCard('n',{st:S.nStart,en:S.nEnd,co:S.cNight,ic:S.iconN||'✨'});
   (S.customTypes||[]).filter(c=>/^cw/.test(c.id)).forEach(c=>addCard('o',{id:c.id,st:c.start,en:c.end,co:c.color,ic:c.icon,name:c.name}))}
  refreshPick();$('wTier').value=S.tiers?'intel':'simple';tierNote();ov.querySelectorAll('#wzLang button').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG))}
 function dropType(id){S.customTypes=(S.customTypes||[]).filter(x=>x.id!==id);S.blocks.forEach(b=>{if(b.t===id)b.t='חופש'});S.blocks=compress(S.blocks.flatMap(b=>Array(b.n).fill(b.t)))}
