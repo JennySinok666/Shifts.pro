@@ -873,13 +873,14 @@ const LOCS={he:'he-IL',en:'en-GB',ru:'ru-RU'};
 function loc(){return LOCS[LANG]||LOCS.he}
 function jobName(){try{return (S&&S.jobName&&String(S.jobName).trim())||t('העבודה העיקרית')}catch(e){return t('העבודה העיקרית')}}
 function t(k,v){let e=TR[k],o=(LANG==='he'||!e)?k:(LANG==='en'?e[0]:e[1]);if(v)for(const x in v)o=o.split('{'+x+'}').join(v[x]);if(o.indexOf('{job}')>=0)o=o.split('{job}').join(jobName());return o}
-function renderLegend(){const lg=document.querySelector('.legend');if(!lg)return;const used=['בוקר','לילה','חופש'].filter(x=>!offB(x));names.forEach(x=>{if(x!=='ריק'&&!used.includes(x))used.push(x)});lg.innerHTML=used.map(x=>`<span class="pill ${cls[x]}">${symbols[x]} ${SL(x)}</span>`).join('')}
+function renderLegend(){const lg=document.querySelector('.legend');if(!lg)return;const used=allTypes().slice();names.forEach(x=>{if(x!=='ריק'&&!used.includes(x))used.push(x)});lg.innerHTML=used.map(x=>`<span class="pill ${cls[x]}">${symbols[x]} ${SL(x)}</span>`).join('')}
 function customOf(id){try{return (S.customTypes||[]).find(x=>x.id===id)}catch(e){return null}}
 const BUILTIN=['בוקר','לילה','חופש'];const evName=()=>({he:'ערב',en:'Evening',ru:'Вечер'}[LANG]||'ערב');const offB=x=>{try{return Array.isArray(S.offB)&&S.offB.includes(x)}catch(e){return false}};
 function typeKnown(x){return BUILTIN.includes(x)||!!customOf(x)}
 function syncTypes(){
  if(!Array.isArray(S.customTypes))S.customTypes=[];else S.customTypes=S.customTypes.slice();
  S.customTypes.forEach(c=>{if(c.id==='cevening'){if(['משמרת ערב','Evening shift','Вечерняя смена'].includes(c.name))c.name=evName();if(['☾','🌇','🌅'].includes(c.icon))c.icon='🌙'}});
+ if(!customOf('cevening')&&!offB('cevening'))S.customTypes.push({id:'cevening',name:evName(),icon:'🌙',color:'#ff9f5a',start:'15:00',end:'23:00',pay:'auto',rate:null});
  if(S.blocks.some(b=>b.t==='אחר')){const id='cother';if(!customOf(id))S.customTypes.push({id,name:S.otherName||'אחר',icon:'◆',color:S.cOther||'#ff7ab8'});S.blocks.forEach(b=>{if(b.t==='אחר')b.t=id});S.otherName=null;S.cOther=null}
  for(const k of Object.keys(cls))if(!BUILTIN.includes(k))delete cls[k];for(const k of Object.keys(symbols))if(!BUILTIN.includes(k))delete symbols[k];for(const k of Object.keys(SYM))if(!BUILTIN.includes(k))delete SYM[k];symbols['בוקר']=SYM['בוקר']=S.iconM||'☀';symbols['לילה']=SYM['לילה']=S.iconN||'✨';
  let css='';S.customTypes.forEach(c=>{cls[c.id]='ct_'+c.id;symbols[c.id]=c.icon;SYM[c.id]=c.icon;const bg=rgba(c.color||'#ff7ab8',.55);css+=`.day.ct_${c.id},.pill.ct_${c.id},.seq .ct_${c.id},.chip.ct_${c.id},.week button.ct_${c.id},.cyc .ct_${c.id}{background:${bg};color:var(--daytext)}`});
@@ -1146,7 +1147,7 @@ $('resetColors').onclick=()=>{S.cMorning=S.cNight=S.cOff=S.cHol=S.cLeave=null;S.
 /* ---- shift pattern editors ---- */
 const compress=arr=>{const o=[];arr.forEach(x=>{const l=o[o.length-1];if(l&&l.t===x)l.n++;else o.push({t:x,n:1})});return o};
 const dayName=w=>new Intl.DateTimeFormat(loc(),{weekday:'short'}).format(new Date(2026,0,4+w));
-const allTypes=()=>[...BUILTIN.filter(x=>!offB(x)),...(S.customTypes||[]).map(c=>c.id)];
+const allTypes=()=>{const c=(S.customTypes||[]).map(x=>x.id);return[...['בוקר','cevening','לילה','חופש'].filter(x=>x==='cevening'?c.includes(x):!offB(x)),...c.filter(x=>x!=='cevening')]};
 let wk=[],brush='בוקר',cw=[],co=4;
 /* custom type editor */
 const ICONS=['★','♥','⚡','☕','✈','⚕','🏠','📚','🎓','🛠','🚗','⛑','🎯','💼','🌙','☀','⏰','✚','⚽','🎵','🏖','👶','🔧','📞'];
@@ -1154,9 +1155,9 @@ let tdraft=null,tcb=null;
 function typePaint(){
  $('typeIcons').innerHTML=ICONS.map(i=>`<button type="button" data-i="${i}" class="${i===tdraft.icon?'sel':''}">${i}</button>`).join('');
  $('typePrev').innerHTML=`<span style="background:${rgba($('typeColor').value,.55)}">${tdraft.icon} ${$('typeName').value.trim()||t('סוג משמרת')}</span>`}
-function presetList(){const L=[];if(!customOf('cevening'))L.push(['e','🌙 '+evName()]);if(offB('בוקר'))L.push(['m',(S.iconM||'☀')+' '+SL('בוקר')]);if(offB('לילה'))L.push(['n',(S.iconN||'✨')+' '+SL('לילה')]);return L}
+function presetList(){const L=[];if(!customOf('cevening')&&offB('cevening'))L.push(['e','🌙 '+evName()]);if(offB('בוקר'))L.push(['m',(S.iconM||'☀')+' '+SL('בוקר')]);if(offB('לילה'))L.push(['n',(S.iconN||'✨')+' '+SL('לילה')]);return L}
 function ensurePreset(k){let id;S.customTypes=Array.isArray(S.customTypes)?S.customTypes.slice():[];
- if(k==='e'){id='cevening';if(!customOf(id))S.customTypes.push({id,name:evName(),icon:'🌙',color:'#ff9f5a',start:'15:00',end:'23:00',pay:'auto',rate:null})}
+ if(k==='e'){id='cevening';S.offB=(S.offB||[]).filter(x=>x!==id);if(!S.offB.length)S.offB=null;if(!customOf(id))S.customTypes.push({id,name:evName(),icon:'🌙',color:'#ff9f5a',start:'15:00',end:'23:00',pay:'auto',rate:null})}
  else{id=k==='m'?'בוקר':'לילה';S.offB=(S.offB||[]).filter(x=>x!==id);if(!S.offB.length)S.offB=null}
  changed();renderCtList();return id}
 function openType(id,cb){
@@ -1178,7 +1179,7 @@ var ctSig='';
 function renderCtTimes(){const el=$('ctTimes');if(!el)return;const L=S.customTypes||[],df=f=>f==='start'?'08:00':'16:00',sig=L.map(c=>c.id+'|'+c.name).join(',')+'#'+LANG;
  if(sig!==ctSig){ctSig=sig;el.innerHTML='';L.forEach(c=>['start','end'].forEach(f=>{const d=document.createElement('div'),lb=document.createElement('label'),i=document.createElement('input');lb.textContent=c.name+' — '+t(f==='start'?'התחלה':'סיום');i.type='time';i.dataset.id=c.id;i.dataset.f=f;i.value=c[f]||df(f);d.append(lb,i);el.appendChild(d);if(window.__pkUpgrade)window.__pkUpgrade(i)}))}
  else L.forEach(c=>['start','end'].forEach(f=>{const i=el.querySelector(`input[data-id="${c.id}"][data-f="${f}"]`);if(i&&i.value!==(c[f]||df(f)))i.value=c[f]||df(f)}))}
-function renderCtList(){renderCtTimes();const el=$('ctList');if(!el)return;const L=S.customTypes||[];
+function renderCtList(){renderCtTimes();const el=$('ctList');if(!el)return;const L=(S.customTypes||[]).filter(c=>c.id!=='cevening');
  el.innerHTML=L.length?L.map(c=>`<div class="ctr"><span class="chip ct_${c.id}">${c.icon} ${c.name.replace(/</g,'&lt;')}</span><button type="button" data-ed="${c.id}">✎</button></div>`).join(''):`<p class="note">${t('עדיין לא הוספת סוגי משמרות משלך.')}</p>`}
 $('ctList').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)openType(b.dataset.ed)});
 $('btnAddType').onclick=()=>openType(null);
@@ -1396,7 +1397,7 @@ function typeSheet(ds,d){
  const ov=document.createElement('div');ov.className='qov';const card=document.createElement('div');card.className='qcard';
  const h=document.createElement('h3');h.textContent=t('בחר סוג משמרת')+' · '+dateText(d);card.appendChild(h);
  const g=document.createElement('div');g.className='qgrid';card.appendChild(g);const close=()=>{ov.classList.add("out");setTimeout(()=>ov.remove(),220)};
- [...BUILTIN.filter(x=>x!=='חופש'&&!offB(x)),...(S.customTypes||[]).map(c=>c.id)].forEach(id=>{const b=document.createElement('button');b.type='button';b.className='chip '+cls[id];b.textContent=symbols[id]+' '+SL(id);b.onclick=()=>{close();if(id==='בוקר')document.__quick('m',ds,d);else if(id==='לילה')document.__quick('n',ds,d);else addTypeEntry(ds,id)};g.appendChild(b)});
+ allTypes().filter(x=>x!=='חופש').forEach(id=>{const b=document.createElement('button');b.type='button';b.className='chip '+cls[id];b.textContent=symbols[id]+' '+SL(id);b.onclick=()=>{close();if(id==='בוקר')document.__quick('m',ds,d);else if(id==='לילה')document.__quick('n',ds,d);else addTypeEntry(ds,id)};g.appendChild(b)});
  const c=document.createElement('button');c.type='button';c.className='qcancel';c.textContent=t('ביטול');c.onclick=close;card.appendChild(c);
  ov.appendChild(card);ov.addEventListener('click',e=>{if(e.target===ov)close()});document.body.appendChild(ov)}
 const cal=$('cal');let timer=null,sx=0,sy=0,lp=0;
@@ -1997,6 +1998,7 @@ function dropType(id){S.customTypes=(S.customTypes||[]).filter(x=>x.id!==id);S.b
 function applyTypes(){const m=byKind('m'),n=byKind('n'),e=byKind('e'),off=[];
  if(m){const v=cardVals(m);if(v.st)S.mStart=v.st;if(v.en)S.mEnd=v.en;S.cMorning=v.co;S.iconM=v.ic}else off.push('בוקר');
  if(n){const v=cardVals(n);if(v.st)S.nStart=v.st;if(v.en)S.nEnd=v.en;S.cNight=v.co;S.iconN=v.ic}else off.push('לילה');
+ if(!e)off.push('cevening');
  S.offB=off.length?off:null;
  S.customTypes=Array.isArray(S.customTypes)?S.customTypes.slice():[];
  const keep=[];
