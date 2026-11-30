@@ -568,7 +568,7 @@ html:root .entry.noteentry .nb button{min-width:0;padding:7px 14px}
 #noteBox .entry.noteentry.editing{background:var(--soft);border-radius:10px;padding-inline:8px}
 
 /* settings tabs */
-.stabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;margin:4px 0 6px;position:sticky;top:0;z-index:6;background:var(--card);scrollbar-width:none;-webkit-overflow-scrolling:touch;direction:rtl}
+.stabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;margin:4px 0 6px;position:sticky;top:0;z-index:6;background:var(--card);scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .stabs::-webkit-scrollbar{display:none}
 .stabs{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html:root .stabs button{flex:0 0 auto;width:auto;min-width:0;padding:9px 16px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;background:var(--soft);border:1px solid var(--line);box-shadow:none}
@@ -604,6 +604,21 @@ html:root #tabbar button.on{background:var(--accent);color:#fff;border-color:tra
 html:root #tabbar button.on svg{opacity:1}
 html:root main{padding-bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))}
 html:root #toTop{bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))}
+
+/* ===== layout that adapts to the screen: opaque bar, calendar sized to fit, two columns on wide screens ===== */
+html:root #tabbar{background:color-mix(in srgb,var(--bg) 94%,var(--ink) 3%);-webkit-backdrop-filter:none;backdrop-filter:none}
+html:root{--calh:clamp(40px,calc((100dvh - 384px)/6),84px)}
+html:root body[data-page="cal"] .cal .day,html:root[data-skin] body[data-page="cal"] .cal .day{height:var(--calh)!important;padding-top:3px!important;padding-bottom:3px!important}
+html:root header .top{flex-wrap:nowrap;align-items:center}
+html:root header .top>div:first-child{min-width:0;flex:1 1 auto}
+html:root header .hbtns{flex:0 0 auto;flex-wrap:nowrap}
+@media(min-width:960px){
+ html:root body[data-page="cal"] main{max-width:1100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);column-gap:16px;align-items:start}
+ html:root body[data-page="cal"] main>section.calpanel{grid-column:1;grid-row:1}
+ html:root body[data-page="cal"] main>section[data-pg="cal"]:not(.calpanel){grid-column:2;grid-row:1;position:sticky;top:12px}
+ html:root body[data-page="cal"] header{max-width:1100px}
+ html:root body[data-page="cal"] header .top{max-width:none}
+}
 </style>
 </head>
 <body>
