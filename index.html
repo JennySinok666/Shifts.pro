@@ -2147,7 +2147,8 @@ nav.addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefaul
 window.addEventListener('resize',()=>place(false));
 function showPage(p,fromPop){if(p!=='pay'&&p!=='sum')p='cal';
  if(p===PAGE){if(!fromPop)window.scrollTo({top:0,behavior:'smooth'});return}
- const was=PAGE;PAGE=p;B.dataset.page=p;mark(1);
+ const was=PAGE;const gx=k=>{const e=nav.querySelector('button[data-go="'+k+'"]');return e?e.offsetLeft:0},sg=gx(p)<gx(was)?-1:1;PAGE=p;B.dataset.page=p;mark(1);
+ try{if(!reduce.matches){const m=document.querySelector('main');if(m&&m.animate){m.getAnimations().forEach(x=>x.cancel());m.animate([{opacity:0,transform:'translateX('+(sg*34)+'px) scale(.985)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.22,1,.36,1)'})}}}catch(e){}
  try{if(!fromPop){if(was==='cal')history.pushState({pg:1},'');else if(p==='cal')history.back();else history.replaceState({pg:1},'')}}catch(e){}
  window.scrollTo(0,0);
  if(p==='sum'){try{firstDraw=true;renderIncome()}catch(e){}}}
