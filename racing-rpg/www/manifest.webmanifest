@@ -1,0 +1,10 @@
+{
+  "name": "Gear Saga — RPG Racing",
+  "short_name": "Gear Saga",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b1440",
+  "theme_color": "#1b1440",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

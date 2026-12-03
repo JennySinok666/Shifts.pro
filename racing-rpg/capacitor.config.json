@@ -1,0 +1,8 @@
+{
+  "appId": "com.gearsaga.game",
+  "appName": "Gear Saga",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#1b1440"
+  }
+}

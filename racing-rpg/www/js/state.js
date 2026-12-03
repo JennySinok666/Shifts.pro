@@ -1,0 +1,253 @@
+// ============================================================
+//  Player state, persistence, loot generation and stat math
+// ============================================================
+import {
+  STAT_KEYS, RARITIES, RARITY_INDEX, SLOTS, SLOT_IDS, SLOT_BY_ID, PART_NAMES, RARITY_SUFFIX,
+  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
+} from './data.js';
+
+const SAVE_KEY = 'gearsaga.save.v1';
+
+let memoryStore = null; // fallback when localStorage is unavailable (sandboxed previews)
+function storeGet() {
+  try { return localStorage.getItem(SAVE_KEY); } catch { return memoryStore; }
+}
+function storeSet(v) {
+  try { localStorage.setItem(SAVE_KEY, v); } catch { memoryStore = v; }
+}
+
+export let state = null;
+
+export function newGame(carId) {
+  const car = CAR_BY_ID[carId];
+  state = {
+    version: 1,
+    carId,
+    paint: car.defaultPaint,
+    level: 1, xp: 0, coins: 200, skillPoints: 1,
+    skills: {},
+    inventory: [],
+    equipped: {},
+    record: { races: 0, wins: 0, podiums: 0 },
+    best: {},
+    nextId: 1,
+  };
+  // starter gift: two common parts
+  const w = genItem(1, 'common', 'wheels');
+  const s = genItem(1, 'uncommon', 'spoiler');
+  state.inventory.push(w, s);
+  state.equipped.wheels = w.id;
+  state.equipped.spoiler = s.id;
+  save();
+  return state;
+}
+
+export function load() {
+  const raw = storeGet();
+  if (!raw) return null;
+  try {
+    state = JSON.parse(raw);
+    return state;
+  } catch { return null; }
+}
+export function save() { if (state) storeSet(JSON.stringify(state)); }
+export function resetSave() { state = null; try { localStorage.removeItem(SAVE_KEY); } catch {} memoryStore = null; }
+
+// ---------- random helpers ----------
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+// ---------- Loot ----------
+export function rollRarity(luck = 0, minRarity = 0, legendaryBoost = 0) {
+  const weights = RARITIES.map((r, i) => {
+    if (i < minRarity) return 0;
+    let w = r.weight * (1 + (luck / 100) * i * 0.6);
+    if (i === 4) w += legendaryBoost;
+    return w;
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  let x = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) { x -= weights[i]; if (x <= 0) return RARITIES[i].id; }
+  return RARITIES[minRarity].id;
+}
+
+export function genItem(level, rarityId, slotId, brandId) {
+  const rarity = RARITIES[RARITY_INDEX[rarityId]];
+  const slot = slotId ? SLOT_BY_ID[slotId] : pick(SLOTS);
+  const brand = brandId ? BRAND_BY_ID[brandId] : pick(BRANDS);
+  const stats = {};
+  for (const k of slot.primary) {
+    stats[k] = Math.max(1, Math.round((4 + level * 1.3) * rarity.mult * rand(0.85, 1.15)));
+  }
+  // random affixes, prefer brand theme stat a bit
+  const brandStat = Object.keys(brand.bonuses[0].stats)[0];
+  for (let i = 0; i < rarity.affixes; i++) {
+    const k = Math.random() < 0.35 ? brandStat : pick(STAT_KEYS);
+    stats[k] = (stats[k] || 0) + Math.max(1, Math.round((2 + level * 0.7) * rarity.mult * rand(0.8, 1.2)));
+  }
+  const base = PART_NAMES[slot.id][brand.style];
+  const suffix = RARITY_SUFFIX[rarity.id];
+  const item = {
+    id: state ? 'i' + (state.nextId++) : 'i' + Math.floor(Math.random() * 1e9),
+    slot: slot.id, brand: brand.id, rarity: rarity.id, level,
+    name: `${brand.name.split(' ')[0]} ${base}${suffix ? ' ' + suffix : ''}`,
+    stats,
+  };
+  return item;
+}
+
+export const itemPower = it => Object.values(it.stats).reduce((a, b) => a + b, 0);
+export const salvageValue = it => Math.round((8 + it.level * 3) * RARITIES[RARITY_INDEX[it.rarity]].mult ** 2);
+
+export function getItem(id) { return state.inventory.find(i => i.id === id); }
+export function equippedItems() {
+  return SLOT_IDS.map(s => state.equipped[s] && getItem(state.equipped[s])).filter(Boolean);
+}
+
+export function equip(item) {
+  state.equipped[item.slot] = item.id;
+  save();
+}
+export function unequip(slotId) { delete state.equipped[slotId]; save(); }
+export function salvage(item) {
+  if (state.equipped[item.slot] === item.id) delete state.equipped[item.slot];
+  state.inventory = state.inventory.filter(i => i.id !== item.id);
+  state.coins += salvageValue(item);
+  save();
+}
+
+// ---------- Stats ----------
+export function brandCounts(items = equippedItems()) {
+  const c = {};
+  for (const it of items) c[it.brand] = (c[it.brand] || 0) + 1;
+  return c;
+}
+
+function addFx(fx, add) {
+  for (const k in add) fx[k] = (fx[k] || 0) + add[k];
+}
+
+/** Full stat computation with breakdown: base + gear + sets + skills */
+export function computeStats(s = state) {
+  const car = CAR_BY_ID[s.carId];
+  const parts = { base: { ...car.base }, gear: {}, sets: {}, skills: {} };
+  const fx = {};
+  if (car.fx) addFx(fx, car.fx);
+  const items = SLOT_IDS.map(sl => s.equipped[sl] && s.inventory.find(i => i.id === s.equipped[sl])).filter(Boolean);
+  for (const it of items) for (const k in it.stats) parts.gear[k] = (parts.gear[k] || 0) + it.stats[k];
+  const counts = brandCounts(items);
+  const activeSets = [];
+  for (const b of BRANDS) {
+    const n = counts[b.id] || 0;
+    SET_THRESHOLDS.forEach((t, i) => {
+      if (n >= t) {
+        const bon = b.bonuses[i];
+        if (bon.stats) for (const k in bon.stats) parts.sets[k] = (parts.sets[k] || 0) + bon.stats[k];
+        if (bon.fx) addFx(fx, bon.fx);
+      }
+    });
+    if (n > 0) activeSets.push({ brand: b, count: n });
+  }
+  for (const id in s.skills) {
+    const r = s.skills[id]; if (!r) continue;
+    const e = SKILL_BY_ID[id].eff(r);
+    if (e.stats) for (const k in e.stats) parts.skills[k] = (parts.skills[k] || 0) + e.stats[k];
+    if (e.fx) addFx(fx, e.fx);
+  }
+  const total = {};
+  for (const k of STAT_KEYS) total[k] = (parts.base[k] || 0) + (parts.gear[k] || 0) + (parts.sets[k] || 0) + (parts.skills[k] || 0);
+  return { total, parts, fx, activeSets };
+}
+
+// ---------- Skills ----------
+export function canLearn(skill) {
+  const rank = state.skills[skill.id] || 0;
+  if (rank >= skill.max) return false;
+  if (state.skillPoints <= 0) return false;
+  if (skill.req) { const [rid, rr] = skill.req; if ((state.skills[rid] || 0) < rr) return false; }
+  return true;
+}
+export function learn(skill) {
+  if (!canLearn(skill)) return false;
+  state.skills[skill.id] = (state.skills[skill.id] || 0) + 1;
+  state.skillPoints--;
+  save();
+  return true;
+}
+export function respecSkills() {
+  let spent = 0;
+  for (const id in state.skills) spent += state.skills[id];
+  state.skills = {};
+  state.skillPoints += spent;
+  save();
+}
+export const respecCost = () => 100 + state.level * 40;
+
+// ---------- XP ----------
+export function addXp(amount) {
+  const levelsGained = [];
+  state.xp += amount;
+  while (state.level < MAX_LEVEL && state.xp >= xpToNext(state.level)) {
+    state.xp -= xpToNext(state.level);
+    state.level++;
+    state.skillPoints += 1;
+    levelsGained.push(state.level);
+  }
+  return levelsGained;
+}
+
+// ---------- Race rewards ----------
+export function computeRewards(event, place, totalRacers) {
+  const { total, fx } = computeStats();
+  const placeFactor = [1, 0.7, 0.55, 0.45, 0.38, 0.32][place - 1] ?? 0.3;
+  const baseXp = 40 + event.level * 22;
+  const baseCoins = 50 + event.level * 30;
+  const xp = Math.round(baseXp * placeFactor * (1 + (fx.xpPct || 0) / 100));
+  const coins = Math.round(baseCoins * placeFactor * (1 + (fx.coinPct || 0) / 100));
+
+  let drops = place === 1 ? 2 : place <= 3 ? 1 : (Math.random() < 0.5 ? 1 : 0);
+  if (Math.random() * 100 < (fx.lootChance || 0) + total.luck * 0.15) drops++;
+  if (fx.extraLoot) drops += 1;
+  const items = [];
+  const lvl = Math.max(1, event.level + Math.floor(rand(-1, 2)));
+  for (let i = 0; i < drops; i++) {
+    let minR = place === 1 && event.level >= 6 ? 1 : 0;
+    if (i === 0 && place === 1 && fx.goldenTouch) minR = 2;
+    items.push(genItem(lvl, rollRarity(total.luck, minR, place === 1 ? event.level * 0.08 : 0)));
+  }
+  return { xp, coins, items };
+}
+
+export function applyRewards(event, place, rewards) {
+  state.coins += rewards.coins;
+  state.inventory.push(...rewards.items);
+  state.record.races++;
+  if (place === 1) state.record.wins++;
+  if (place <= 3) state.record.podiums++;
+  const prev = state.best[event.id];
+  if (!prev || place < prev) state.best[event.id] = place;
+  const levels = addXp(rewards.xp);
+  save();
+  return levels;
+}
+
+// ---------- Shop ----------
+export function buyCrate(crate) {
+  if (state.coins < crate.price) return null;
+  state.coins -= crate.price;
+  const { total } = computeStats();
+  const item = genItem(state.level, rollRarity(total.luck, crate.minRarity, crate.legendaryBoost));
+  state.inventory.push(item);
+  save();
+  return item;
+}
+
+// ---------- AI stat generation ----------
+export function aiStats(event, carBase) {
+  const L = event.level;
+  const out = {};
+  for (const k of STAT_KEYS) {
+    out[k] = carBase[k] + (6 + 4.2 * L) * event.diff * rand(0.85, 1.12);
+  }
+  return out;
+}
