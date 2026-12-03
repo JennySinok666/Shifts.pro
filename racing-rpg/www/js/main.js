@@ -95,6 +95,8 @@ document.addEventListener('backbutton', () => {
   if (race) race.togglePause(); else showHub(null);
 });
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+try {
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+} catch { /* sandboxed preview */ }
