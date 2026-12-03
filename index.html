@@ -1412,10 +1412,14 @@ $('exportIcs').onclick=async()=>{try{const C=window.Capacitor;if(C&&C.isNativePl
 applySettings();
 
 function updateAcct(){let a=$('acctInfo'),b=$('signOutBtn');if(!a)return;if(UID){a.textContent=t('מחובר כ־{e}',{e:USER_EMAIL});b.textContent=t('התנתק')}else{a.textContent=t('מצב מקומי: הנתונים נשמרים במכשיר הזה בלבד.');b.textContent=t('התחברות / הרשמה')}setSync('ok');if(typeof updateBio==='function')updateBio()}
-function authShow(mode,msg){clearTimeout(zoomT);delete $('authOv').dataset.zm;{const o=$('authOv');o.getAnimations().forEach(a=>a.cancel());o.querySelectorAll('.brandh,.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}$('authOv').hidden=false;document.body.style.overflow='hidden';$('authLoading').hidden=mode!=='loading'&&mode!=='error';$('authForm').hidden=mode!=='form';$('authRetryRow').hidden=mode!=='error';if(msg)$('authLoadTxt').textContent=msg;if(mode==='form'){$('authMsg').textContent='';$('authMsg').className=''}}
+function authShow(mode,msg){clearTimeout(zoomT);if($('authOv').hidden)authShownAt=Date.now();delete $('authOv').dataset.zm;{const o=$('authOv');o.getAnimations().forEach(a=>a.cancel());o.querySelectorAll('.brandh,.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}$('authOv').hidden=false;document.body.style.overflow='hidden';$('authLoading').hidden=mode!=='loading'&&mode!=='error';$('authForm').hidden=mode!=='form';$('authRetryRow').hidden=mode!=='error';if(msg)$('authLoadTxt').textContent=msg;if(mode==='form'){$('authMsg').textContent='';$('authMsg').className=''}}
 let zoomT=null;
 function fadeHide(id){const ov=$(id);if(ov.hidden)return;if(!ov.animate){ov.setAttribute('hidden','');ov.classList.remove('zin','zout');return}const a=ov.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});a.onfinish=()=>{ov.setAttribute('hidden','');ov.classList.remove('zin','zout');a.cancel()}}
+let authShownAt=Date.now();
 function zoomHide(id){const ov=$(id);if(ov.hidden||ov.dataset.zm)return;ov.dataset.zm='1';document.body.style.overflow='';
+ const wait=id==='authOv'?Math.max(0,750-(Date.now()-authShownAt)):0;
+ if(wait>0){clearTimeout(zoomT);zoomT=setTimeout(()=>{if(ov.dataset.zm)zoomGo(ov)},wait)}else zoomGo(ov)}
+function zoomGo(ov){
  const h=ov.querySelector('.brandh'),tl=h&&h.querySelector('.bt'),rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!tl||!h.animate||rm||ov.offsetWidth===0){delete ov.dataset.zm;ov.setAttribute('hidden','');ov.classList.remove('zin','zout');return}
  const hr=h.getBoundingClientRect(),tr=tl.getBoundingClientRect(),cx=tr.left+tr.width/2,cy=tr.top+tr.height/2,
@@ -1507,15 +1511,17 @@ function freshState(anchorToday){S=JSON.parse(JSON.stringify(DEF));if(anchorToda
 function adopt(d){window.__payInit=0;{const raw=JSON.parse(JSON.stringify(d.settings||{}));S=legacyFix(raw,Object.assign({},DEF,raw))}if(!Array.isArray(S.blocks))S.blocks=[];secondDays=Array.isArray(d.second)?d.second.filter(x=>x&&typeof x==='object'&&typeof x.date==='string'):[];intelDays=Array.isArray(d.intel)?d.intel.filter(x=>x&&typeof x==='object'&&typeof x.date==='string'):[]}
 function localData(){let st=safeLoad('shiftSettings',null),a=safeLoad('extraWages',[]),b=safeLoad('intelExtras',[]);let has=(st&&typeof st==='object'&&Object.keys(st).length)||(Array.isArray(a)&&a.length)||(Array.isArray(b)&&b.length);return has?{settings:(st&&typeof st==='object')?st:{},second:Array.isArray(a)?a:[],intel:Array.isArray(b)?b:[]}:null}
 function clearLocal(){['shiftSettings','extraWages','intelExtras'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
+let LOADING_UID=null;
 async function handleUser(u){
-if(!u){UID=null;LOADED=false;MODE='wait';USER_EMAIL='';freshState(false);applySettings();render();setAuthMode('in');authShow('form');return}
-UID=u.uid;MODE='cloud';USER_EMAIL=u.email||'';LOADED=false;BASE_TS=0;
+if(u&&u.uid===UID&&(LOADED||LOADING_UID===u.uid))return;
+if(!u){LOADING_UID=null;UID=null;LOADED=false;MODE='wait';USER_EMAIL='';freshState(false);applySettings();render();setAuthMode('in');authShow('form');return}
+UID=u.uid;LOADING_UID=u.uid;MODE='cloud';USER_EMAIL=u.email||'';LOADED=false;BASE_TS=0;
 authShow('loading',t('טוען את הנתונים שלך...'));
 try{let d=await window.cloud.load(UID),isNew=false;
 if(d){adopt(d);BASE_TS=Number(d.updatedAt)||0}else{isNew=true;let loc=localData();
 if(loc&&confirm(t('נמצאו נתונים שנשמרו במכשיר הזה בגרסה ללא חשבון. לייבא אותם לחשבון?'))){adopt(loc);S.setupDone=true;clearLocal()}else freshState(true)}
-LOADED=true;if(isNew)persist();authHide();applySettings();render();setSync('ok');if(!S.setupDone)window.openWizard()
-}catch(e){authShow('error',t('לא ניתן לטעון את הנתונים. בדוק חיבור לאינטרנט ונסה שוב.'))}}
+LOADED=true;LOADING_UID=null;if(isNew)persist();authHide();applySettings();render();setSync('ok');if(!S.setupDone)window.openWizard()
+}catch(e){LOADING_UID=null;authShow('error',t('לא ניתן לטעון את הנתונים. בדוק חיבור לאינטרנט ונסה שוב.'))}}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!UID||!LOADED||PENDING||!$('settingsOv').hidden)return;try{let d=await window.cloud.load(UID);if(d&&!PENDING&&$('settingsOv').hidden){adopt(d);BASE_TS=Number(d.updatedAt)||BASE_TS;applySettings();render()}}catch(e){}});
 function setLangUI(l){try{localStorage.setItem('shiftLang',l)}catch(e){}S.lang=l;saveS();applySettings();render()}
 $('sLang').addEventListener('change',()=>setLangUI($('sLang').value));
