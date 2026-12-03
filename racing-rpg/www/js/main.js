@@ -3,6 +3,7 @@
 // ============================================================
 import * as THREE from '../vendor/three.min.js';
 import { Garage } from './garage.js';
+import { setupRenderer } from './look.js';
 import { Race } from './race.js';
 import * as S from './state.js';
 import { CAR_BY_ID, SLOT_IDS } from './data.js';
@@ -10,7 +11,8 @@ import { initUI, showSelect, showHub, showResults, clearUI, toast } from './ui.j
 
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+setupRenderer(renderer);
 
 const garage = new Garage(renderer);
 garage.active = true;
@@ -19,7 +21,7 @@ let race = null;
 const params = new URLSearchParams(location.search);
 Race.autopilot = params.has('autopilot');
 const FAST = Math.max(1, +params.get('fast') || 1);
-window.__game = { get race() { return race; }, S };
+window.__game = { get race() { return race; }, S, garage };
 
 function equippedMap() {
   const m = {};

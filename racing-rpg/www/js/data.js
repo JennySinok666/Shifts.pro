@@ -120,10 +120,10 @@ export const PAINTS = ['#ff4d6d', '#3d7bff', '#ffb020', '#2fd27a', '#b86bff', '#
 
 // ---------- Tracks / events ----------
 export const THEMES = {
-  meadow: { he: 'אחו',      sky: ['#7fd1ff', '#d8f3ff'], ground: '#7ccf5a', fog: '#bfe9ff', scenery: 'trees', road: '#5a5f6b' },
-  desert: { he: 'מדבר',     sky: ['#ffb36b', '#ffe7c2'], ground: '#e8c27a', fog: '#ffe0b0', scenery: 'cactus', road: '#6b5d52' },
-  snow:   { he: 'שלג',      sky: ['#9ab8ff', '#eef3ff'], ground: '#eef4ff', fog: '#e0e8ff', scenery: 'pines', road: '#596273' },
-  neon:   { he: 'ניאון לילי', sky: ['#120a2e', '#3b1a6b'], ground: '#1d1640', fog: '#2a1a55', scenery: 'neon', road: '#2a2a3a' },
+  meadow: { he: 'אחו',        sky: ['#4f8fd6', '#d3e5f2'], ground: '#4d7a2e', fog: '#c4d8e6' },
+  desert: { he: 'מדבר',       sky: ['#5d95cf', '#f0dcc0'], ground: '#c9a46c', fog: '#ead8bc' },
+  snow:   { he: 'שלג',        sky: ['#7a97c0', '#e4eaf2'], ground: '#e6ebf2', fog: '#dde4ee' },
+  neon:   { he: 'ניאון לילי', sky: ['#04050c', '#1a1c38'], ground: '#16171d', fog: '#11121f' },
 };
 
 export const EVENTS = [

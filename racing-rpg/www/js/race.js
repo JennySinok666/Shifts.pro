@@ -37,7 +37,7 @@ export class Race {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2000);
     this.track = new Track(event.seed, event.theme);
-    this.track.buildScene(this.scene);
+    this.track.buildScene(this.scene, renderer);
     this.time = 0;
     this.raceTime = 0;
     this.countdown = 3.6;
@@ -68,6 +68,13 @@ export class Race {
       });
     }
     this.player = pc;
+    if (event.theme === 'neon') {
+      // real headlight beam for the player car at night
+      const hl = new THREE.SpotLight(0xfff4e0, 60, 70, 0.5, 0.5, 1.2);
+      hl.position.set(0, 0.8, 2.0);
+      hl.target.position.set(0, 0, 20);
+      pc.mesh.add(hl, hl.target);
+    }
 
     // grid: player starts at the back (classic RPG underdog)
     const order = [...this.cars.filter(c => !c.isPlayer), pc];
@@ -493,6 +500,7 @@ export class Race {
       look.x += (Math.random() - 0.5) * this.shake; look.y += (Math.random() - 0.5) * this.shake;
     }
     this.camera.lookAt(look);
+    this.track.followSun(c.x, c.z);
     const fovT = 62 + Math.min(1, Math.max(0, c.speed) / 60) * 10 + (c.nitroOn ? 8 : 0);
     this.camera.fov += (fovT - this.camera.fov) * Math.min(1, dt * 3);
     this.camera.updateProjectionMatrix();
@@ -524,9 +532,14 @@ export class Race {
     this.hud.remove();
     this.scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map && m.map !== blobTexture()) m.map.dispose(); m.dispose(); });
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+        if (m.userData.shared) return;
+        for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== blobTexture()) m[k].dispose();
+        m.dispose();
+      });
     });
     if (this.scene.background && this.scene.background.dispose) this.scene.background.dispose();
+    if (this.scene.environment) this.scene.environment.dispose();
   }
 }
 
