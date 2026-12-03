@@ -628,6 +628,25 @@ html:root header .hbtns{flex:0 0 auto;flex-wrap:nowrap}
 .brandh img,.brand img{width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(70,90,210,.32)}
 .brandh svg,.brand svg{display:block;height:42px;width:auto}
 :root{--bgl:.22;--bw1:#2f6bff;--bw2:#8a4fe8;--bw3:#0fa583;--bl1:#0c1745;--bl2:#2a2f9c}:root[data-theme="dark"]{--bgl:.5;--bw1:#6cb4ff;--bw2:#b49bff;--bw3:#79e6c2;--bl1:#ffffff;--bl2:#c4d4ff}
+
+/* ===== full-screen sign-in / lock ===== */
+html:root #authOv,html:root #lockOv{background:radial-gradient(60% 42% at 15% 8%,rgba(80,170,255,.6),transparent 70%),radial-gradient(55% 40% at 92% 14%,rgba(176,112,255,.5),transparent 70%),radial-gradient(60% 44% at 80% 96%,rgba(60,222,172,.5),transparent 70%),linear-gradient(160deg,#cfe1ff,#e4d8ff 55%,#cdf4e6)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+html:root[data-theme="dark"] #authOv,html:root[data-theme="dark"] #lockOv{background:radial-gradient(60% 42% at 15% 8%,rgba(40,120,255,.5),transparent 70%),radial-gradient(55% 40% at 92% 14%,rgba(150,80,240,.5),transparent 70%),radial-gradient(60% 44% at 80% 96%,rgba(20,170,130,.4),transparent 70%),linear-gradient(160deg,#081330,#1f1450 55%,#07313a)!important}
+html:root #authOv .card.authcard,html:root #lockOv .card.authcard{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;max-width:380px;margin:0 auto!important;padding:0 6px!important;min-height:calc(100dvh - 24px);display:flex;flex-direction:column;justify-content:center;gap:2px}
+html:root #authOv .brandh,html:root #lockOv .brandh{margin:0 0 6px}
+html:root #authOv .brandh img,html:root #lockOv .brandh img{display:none}
+html:root #authOv .brandh svg,html:root #lockOv .brandh svg{height:auto;width:min(80vw,340px);overflow:visible}
+html:root #authOv .note,html:root #lockOv .note{color:#40527a}html:root[data-theme="dark"] #authOv .note,html:root[data-theme="dark"] #lockOv .note{color:#c4d2f0}
+html:root #authOv .authcard input,html:root #authOv .authcard select{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.95);border-radius:16px;padding:14px 16px;color:#17233b;box-shadow:0 4px 14px rgba(60,80,160,.10)}
+html:root[data-theme="dark"] #authOv .authcard input,html:root[data-theme="dark"] #authOv .authcard select{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.24);color:#fff;box-shadow:none}
+html:root #authOv .authcard .tabs button{border-radius:16px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.8);color:#17233b;box-shadow:none}
+html:root[data-theme="dark"] #authOv .authcard .tabs button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#e8eeff}
+html:root #authOv .authcard .tabs button.on,html:root #authOv button.primary,html:root #lockOv button.primary{background:linear-gradient(135deg,var(--bw1),var(--bw2) 60%,var(--bw3));color:#fff;border:0;border-radius:16px;box-shadow:0 8px 22px rgba(80,90,220,.35)}
+html:root #authOv button.primary,html:root #lockOv button.primary{padding:14px}
+html:root #lockOv #lockOut{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.8);border-radius:16px;color:#17233b;padding:12px}
+html:root[data-theme="dark"] #lockOv #lockOut{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#e8eeff}
+html:root[data-theme="dark"] #authOv .authcard .tabs button.on,html:root[data-theme="dark"] #authOv button.primary,html:root[data-theme="dark"] #lockOv button.primary{color:#0b1430}
+html:root #authOv .authcard .lnk{color:#33498f}html:root[data-theme="dark"] #authOv .authcard .lnk{color:#a9c4ff}
 </style>
 </head>
 <body>
@@ -1393,8 +1412,18 @@ $('exportIcs').onclick=async()=>{try{const C=window.Capacitor;if(C&&C.isNativePl
 applySettings();
 
 function updateAcct(){let a=$('acctInfo'),b=$('signOutBtn');if(!a)return;if(UID){a.textContent=t('מחובר כ־{e}',{e:USER_EMAIL});b.textContent=t('התנתק')}else{a.textContent=t('מצב מקומי: הנתונים נשמרים במכשיר הזה בלבד.');b.textContent=t('התחברות / הרשמה')}setSync('ok');if(typeof updateBio==='function')updateBio()}
-function authShow(mode,msg){$('authOv').hidden=false;document.body.style.overflow='hidden';$('authLoading').hidden=mode!=='loading'&&mode!=='error';$('authForm').hidden=mode!=='form';$('authRetryRow').hidden=mode!=='error';if(msg)$('authLoadTxt').textContent=msg;if(mode==='form'){$('authMsg').textContent='';$('authMsg').className=''}}
-function authHide(){$('authOv').hidden=true;document.body.style.overflow=''}
+function authShow(mode,msg){clearTimeout(zoomT);{const o=$('authOv');o.getAnimations().forEach(a=>a.cancel());o.querySelectorAll('.brandh,.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}$('authOv').hidden=false;document.body.style.overflow='hidden';$('authLoading').hidden=mode!=='loading'&&mode!=='error';$('authForm').hidden=mode!=='form';$('authRetryRow').hidden=mode!=='error';if(msg)$('authLoadTxt').textContent=msg;if(mode==='form'){$('authMsg').textContent='';$('authMsg').className=''}}
+let zoomT=null;
+function zoomHide(id){const ov=$(id);document.body.style.overflow='';if(ov.hidden)return;
+ const h=ov.querySelector('.brandh'),tl=h&&h.querySelector('.bt'),rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+ if(!tl||!h.animate||rm||ov.offsetWidth===0){ov.hidden=true;return}
+ const hr=h.getBoundingClientRect(),tr=tl.getBoundingClientRect(),cx=tr.left+tr.width/2-hr.left,cy=tr.top+tr.height/2-hr.top,K=Math.max(innerWidth,innerHeight)*1.5/tr.width;
+ h.style.transformOrigin=cx+'px '+cy+'px';
+ ov.querySelectorAll('.authcard>:not(.brandh)').forEach(e=>e.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}));
+ h.animate([{transform:'scale(1)'},{transform:'scale('+K+')'}],{duration:760,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'});
+ ov.animate([{opacity:1,offset:0},{opacity:1,offset:.55},{opacity:0,offset:1}],{duration:760,easing:'ease-in',fill:'forwards'});
+ clearTimeout(zoomT);zoomT=setTimeout(()=>{ov.hidden=true;ov.getAnimations().forEach(a=>a.cancel());h.getAnimations().forEach(a=>a.cancel());h.style.transformOrigin='';ov.querySelectorAll('.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))},780)}
+function authHide(){zoomHide('authOv')}
 function authErr(e){let c=(e&&e.code)||'';return t(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'אימייל או סיסמה שגויים.':c.includes('email-already')?'כבר קיים חשבון עם האימייל הזה. עבור להתחברות.':(c.includes('weak-password')||c.includes('password-does-not'))?'הסיסמה חייבת להכיל לפחות 8 תווים, אות גדולה באנגלית, אות קטנה באנגלית וספרה.':c.includes('invalid-email')?'כתובת האימייל לא תקינה.':c.includes('too-many')?'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.':c.includes('network')?'אין חיבור לאינטרנט או שהשירות חסום ברשת הזאת.':'משהו השתבש. נסה שוב.')}
 let authMode='in';
 function authLabels(){$('authGo').textContent=t(authMode==='in'?'התחבר':'צור חשבון');$('authEmail').placeholder=t('דוא״ל');$('authPass').placeholder=t('סיסמה');$('authPass2').placeholder=t('אימות סיסמה');{const pl=$('authPolicy');pl.hidden=authMode!=='up';pl.textContent=t('הסיסמה חייבת להכיל לפחות 8 תווים, אות גדולה באנגלית, אות קטנה באנגלית וספרה.')}}
@@ -1427,7 +1456,7 @@ async verify(){let b=this.get();if(!b)return true;this.busy=true;try{if(b.mode==
 await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:this.unb64(b.id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}finally{this.busy=false;this.away=0}}
 };
 let lockedNow=false;
-async function unlockTry(){let ok=await BIO.verify();if(ok){lockedNow=false;$('lockOv').hidden=true;document.body.style.overflow=''}else $('lockMsg').textContent=t('הזיהוי נכשל. נסה שוב.')}
+async function unlockTry(){let ok=await BIO.verify();if(ok){lockedNow=false;zoomHide('lockOv')}else $('lockMsg').textContent=t('הזיהוי נכשל. נסה שוב.')}
 function lockApp(){if(!BIO.get()||lockedNow)return;lockedNow=true;$('lockMsg').textContent=t('האפליקציה נעולה');$('lockOv').hidden=false;document.body.style.overflow='hidden';unlockTry()}
 $('lockBtn').onclick=unlockTry;
 $('lockOut').onclick=async()=>{BIO.set(null);lockedNow=false;$('lockOv').hidden=true;document.body.style.overflow='';try{if(window.cloud)await window.cloud.signOut()}catch(e){}updateBio()};
@@ -1708,7 +1737,7 @@ function svg(o){o=o||{};const m=dims(),k=++n,pid='bp'+k,did='bd'+k,lid='bl'+k,hi
  +(solid?'':'<g filter="url(#'+fid+')" opacity="'+glow+'"><path d="'+D.sh+'" fill="'+fg+'" stroke="'+fg+'" stroke-width="30"/></g>')
  +'<path d="'+D.sh+'" fill="'+fg+'" stroke="'+fg+'" stroke-width="16" stroke-linejoin="round"/>'
  +(solid?'':'<path d="'+D.sh+'" fill="url(#'+hid+')"/><path d="'+D.sh+'" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="6" stroke-linejoin="round"/>')
- +'<rect x="'+ti[0]+'" y="'+ti[1]+'" width="'+ti[2]+'" height="'+ti[3]+'" rx="'+ti[4]+'" fill="'+drop+'"/>'+rim(ti,10)+hl(ti)
+ +'<rect class="bt" x="'+ti[0]+'" y="'+ti[1]+'" width="'+ti[2]+'" height="'+ti[3]+'" rx="'+ti[4]+'" fill="'+drop+'"/>'+rim(ti,10)+hl(ti)
  +'<rect x="'+pi[0]+'" y="'+pi[1]+'" width="'+pi[2]+'" height="'+pi[3]+'" rx="'+pi[4]+'" fill="'+pill+'"/>'+rim(pi,12)+hl(pi)
  +'<g transform="translate('+(px+115)+','+(py+m.ph/2+167.5)+')" fill="'+pt+'" stroke="'+pt+'" stroke-width="10" stroke-linejoin="round"><path d="'+D.pro+'"/></g></svg>'}
 function ratio(){const m=dims();return m.vw/m.vh}
