@@ -795,6 +795,7 @@ html:root #authOv .authcard .lnk{color:#33498f}html:root[data-theme="dark"] #aut
 <div id="bioRow" hidden><h3>נעילה ביומטרית</h3><p class="note">דורש זיהוי פנים, טביעת אצבע או קוד המסך של המכשיר כשחוזרים לאפליקציה אחרי הזמן שבחרת. הנעילה פועלת במכשיר הזה בלבד, והנתונים שלך נשארים בחשבון.</p>
 <div class="grid"><div><label for="bioDelay">נעל אחרי היעדרות של</label><input type="time" id="bioDelay" value="00:15"></div></div><p class="note">שעות ודקות. 00:00 = נעילה בכל חזרה לאפליקציה.</p><button id="bioBtn" style="width:100%;margin-bottom:10px">הפעל נעילה ביומטרית</button></div>
 <button id="signOutBtn" style="width:100%">התנתק</button>
+<button id="lockDiag" type="button" class="lnk" style="width:100%;margin-top:10px;font-size:13px;opacity:.75">אבחון נעילה</button>
 <button id="resetAll" style="width:100%;margin-top:14px">אפס את כל ההגדרות</button>
 </section></div>
 <footer data-pg="cal"><span>גרסה</span> <span id="verNum">1.0.0</span> · <span>הנתונים נשמרים בחשבון שלך (או במכשיר, אם בחרת להמשיך בלי חשבון).</span></footer>
@@ -1450,17 +1451,18 @@ $('signOutBtn').onclick=async()=>{if(UID){if(!confirm(t('להתנתק?')))return
 const BIO={
 get(){try{return JSON.parse(localStorage.getItem('shiftBio')||'null')}catch(e){return null}},
 set(v){try{v?localStorage.setItem('shiftBio',JSON.stringify(v)):localStorage.removeItem('shiftBio')}catch(e){}},
-native(){let c=window.Capacitor;return(c&&c.isNativePlatform&&c.isNativePlatform()&&c.Plugins&&c.Plugins.BiometricAuth)||null},
+native(){let c=window.Capacitor;if(!(c&&c.isNativePlatform&&c.isNativePlatform()&&c.Plugins))return null;let P=c.Plugins,k=P.BiometricAuthNative?'BiometricAuthNative':(P.BiometricAuth?'BiometricAuth':Object.keys(P).find(x=>/biometric/i.test(x)));return k?P[k]:null},
+async nauth(n,reason){let o={reason:reason,cancelTitle:t('ביטול'),allowDeviceCredential:true,androidTitle:'Shifts Pro',iosFallbackTitle:''};let f=typeof n.internalAuthenticate==='function'?n.internalAuthenticate:n.authenticate;return f.call(n,o)},
 web(){return !!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials)},
 b64(buf){let a=new Uint8Array(buf),s='';a.forEach(x=>s+=String.fromCharCode(x));return btoa(s)},
 unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))},
 busy:false,away:0,
 async available(){let n=this.native();if(n){try{let r=await n.checkBiometry();return !!(r.isAvailable||r.deviceIsSecure)}catch(e){return false}}if(!this.web())return false;try{return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}},
-async enroll(){this.busy=true;try{let n=this.native();if(n){await n.authenticate({reason:t('נעילה ביומטרית'),allowDeviceCredential:true,androidTitle:'Shifts Pro'});return{mode:'native'}}
+async enroll(){this.busy=true;try{let n=this.native();if(n){await this.nauth(n,t('נעילה ביומטרית'));return{mode:'native'}}
 let ch=crypto.getRandomValues(new Uint8Array(32)),uid=crypto.getRandomValues(new Uint8Array(16));
 let c=await navigator.credentials.create({publicKey:{rp:{name:'Shifts Pro'},user:{id:uid,name:USER_EMAIL||'user',displayName:USER_EMAIL||'user'},challenge:ch,pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
 return{mode:'web',id:this.b64(c.rawId)}}catch(e){return null}finally{this.busy=false;this.away=0}},
-async verify(){let b=this.get();if(!b)return true;this.busy=true;try{if(b.mode==='native'){let n=this.native();if(!n)return false;await n.authenticate({reason:t('פתח עם זיהוי ביומטרי'),allowDeviceCredential:true,androidTitle:'Shifts Pro'});return true}
+async verify(){let b=this.get();if(!b)return true;this.busy=true;try{if(b.mode==='native'){let n=this.native();if(!n)return false;await this.nauth(n,t('פתח עם זיהוי ביומטרי'));return true}
 await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:this.unb64(b.id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}finally{this.busy=false;this.away=0}}
 };
 let lockedNow=false;
@@ -1473,6 +1475,12 @@ BIO.delayMin=function(){let v=NaN;try{v=parseInt(localStorage.getItem('shiftBioD
 d.addEventListener('change',()=>{const p=(d.value||'').split(':'),v=p.length===2?(+p[0])*60+(+p[1]):15;try{localStorage.setItem('shiftBioDelay',String(Number.isFinite(v)?v:15))}catch(e){}})}
 document.addEventListener('visibilitychange',()=>{if(BIO.busy)return;if(document.visibilityState==='hidden'){BIO.away=Date.now()}else if(BIO.get()&&BIO.away&&Date.now()-BIO.away>=BIO.delayMin()*60000){BIO.away=0;lockApp()}});
 async function updateBio(){let row=$('bioRow');if(!row)return;let on=!!BIO.get();row.hidden=true;if(!UID&&!on)return;if(on||await BIO.available()){row.hidden=false;$('bioBtn').textContent=t(on?'בטל נעילה ביומטרית':'הפעל נעילה ביומטרית')}}
+$('lockDiag').onclick=async()=>{const o={},C=window.Capacitor;
+ try{o.ua=navigator.userAgent;o.secure=!!window.isSecureContext;o.origin=location.origin;o.capacitor=!!C;o.native=!!(C&&C.isNativePlatform&&C.isNativePlatform());o.platform=C&&C.getPlatform?C.getPlatform():null;o.plugins=C&&C.Plugins?Object.keys(C.Plugins):[];
+ o.bioPlugin=!!BIO.native();if(BIO.native()){try{o.checkBiometry=await BIO.native().checkBiometry()}catch(e){o.checkBiometryErr=String(e&&e.message||e)}}
+ o.pkc=!!window.PublicKeyCredential;if(o.pkc){try{o.uvpaa=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){o.uvpaaErr=String(e&&e.message||e)}}
+ o.webOK=BIO.web();o.available=await BIO.available();o.lockOn=!!BIO.get();o.lockMode=(BIO.get()||{}).mode||null;o.delayMin=BIO.delayMin();o.asked=localStorage.getItem('shiftBioAsked');o.signedIn=!!UID}catch(e){o.err=String(e&&e.message||e)}
+ const txt=JSON.stringify(o,null,1);try{await navigator.clipboard.writeText(txt)}catch(e){}alert(txt)};
 $('bioBtn').onclick=async()=>{if(BIO.get()){if(!confirm(t('בטוח לבטל את הנעילה?')))return;BIO.set(null);updateBio();return}
 let r=await BIO.enroll();if(!r){alert(t('לא ניתן להפעיל זיהוי ביומטרי במכשיר הזה.'));return}BIO.set(r);updateBio();alert(t('הנעילה הופעלה'))};
 if(BIO.get())lockApp();
