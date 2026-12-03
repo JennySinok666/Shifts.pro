@@ -1414,16 +1414,18 @@ applySettings();
 function updateAcct(){let a=$('acctInfo'),b=$('signOutBtn');if(!a)return;if(UID){a.textContent=t('מחובר כ־{e}',{e:USER_EMAIL});b.textContent=t('התנתק')}else{a.textContent=t('מצב מקומי: הנתונים נשמרים במכשיר הזה בלבד.');b.textContent=t('התחברות / הרשמה')}setSync('ok');if(typeof updateBio==='function')updateBio()}
 function authShow(mode,msg){clearTimeout(zoomT);delete $('authOv').dataset.zm;{const o=$('authOv');o.getAnimations().forEach(a=>a.cancel());o.querySelectorAll('.brandh,.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}$('authOv').hidden=false;document.body.style.overflow='hidden';$('authLoading').hidden=mode!=='loading'&&mode!=='error';$('authForm').hidden=mode!=='form';$('authRetryRow').hidden=mode!=='error';if(msg)$('authLoadTxt').textContent=msg;if(mode==='form'){$('authMsg').textContent='';$('authMsg').className=''}}
 let zoomT=null;
-function fadeHide(id){const ov=$(id);if(ov.hidden)return;if(!ov.animate){ov.hidden=true;return}const a=ov.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});a.onfinish=()=>{ov.hidden=true;a.cancel()}}
+function fadeHide(id){const ov=$(id);if(ov.hidden)return;if(!ov.animate){ov.setAttribute('hidden','');ov.classList.remove('zin','zout');return}const a=ov.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});a.onfinish=()=>{ov.setAttribute('hidden','');ov.classList.remove('zin','zout');a.cancel()}}
 function zoomHide(id){const ov=$(id);if(ov.hidden||ov.dataset.zm)return;ov.dataset.zm='1';document.body.style.overflow='';
  const h=ov.querySelector('.brandh'),tl=h&&h.querySelector('.bt'),rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
- if(!tl||!h.animate||rm||ov.offsetWidth===0){delete ov.dataset.zm;ov.hidden=true;return}
- const hr=h.getBoundingClientRect(),tr=tl.getBoundingClientRect(),cx=tr.left+tr.width/2-hr.left,cy=tr.top+tr.height/2-hr.top,K=Math.max(innerWidth,innerHeight)*1.5/tr.width;
- h.style.transformOrigin=cx+'px '+cy+'px';
- ov.querySelectorAll('.authcard>:not(.brandh)').forEach(e=>e.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}));
- h.animate([{transform:'scale(1)'},{transform:'scale('+K+')'}],{duration:760,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'});
- ov.animate([{opacity:1,offset:0},{opacity:1,offset:.55},{opacity:0,offset:1}],{duration:760,easing:'ease-in',fill:'forwards'});
- clearTimeout(zoomT);zoomT=setTimeout(()=>{delete ov.dataset.zm;ov.hidden=true;ov.getAnimations().forEach(a=>a.cancel());h.getAnimations().forEach(a=>a.cancel());h.style.transformOrigin='';ov.querySelectorAll('.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))},780)}
+ if(!tl||!h.animate||rm||ov.offsetWidth===0){delete ov.dataset.zm;ov.setAttribute('hidden','');ov.classList.remove('zin','zout');return}
+ const hr=h.getBoundingClientRect(),tr=tl.getBoundingClientRect(),cx=tr.left+tr.width/2,cy=tr.top+tr.height/2,
+  K=Math.max(innerWidth*1.2/tr.width,innerHeight*1.2/tr.height),dx=innerWidth/2-cx,dy=innerHeight/2-cy;
+ h.style.transformOrigin=(cx-hr.left)+'px '+(cy-hr.top)+'px';
+ const kf=[0,.2,.4,.6,.8,1].map(o=>({offset:o,transform:'translate('+(dx*o)+'px,'+(dy*o)+'px) scale('+Math.pow(K,o)+')'}));
+ ov.querySelectorAll('.authcard>:not(.brandh)').forEach(e=>e.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'}));
+ h.animate(kf,{duration:820,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'});
+ ov.animate([{opacity:1,offset:0},{opacity:1,offset:.72},{opacity:0,offset:1}],{duration:820,fill:'forwards'});
+ clearTimeout(zoomT);zoomT=setTimeout(()=>{delete ov.dataset.zm;ov.setAttribute('hidden','');ov.classList.remove('zin','zout');ov.getAnimations().forEach(a=>a.cancel());h.getAnimations().forEach(a=>a.cancel());h.style.transformOrigin='';ov.querySelectorAll('.authcard>*').forEach(e=>e.getAnimations().forEach(a=>a.cancel()))},850)}
 function authHide(){zoomHide('authOv')}
 function authErr(e){let c=(e&&e.code)||'';return t(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'אימייל או סיסמה שגויים.':c.includes('email-already')?'כבר קיים חשבון עם האימייל הזה. עבור להתחברות.':(c.includes('weak-password')||c.includes('password-does-not'))?'הסיסמה חייבת להכיל לפחות 8 תווים, אות גדולה באנגלית, אות קטנה באנגלית וספרה.':c.includes('invalid-email')?'כתובת האימייל לא תקינה.':c.includes('too-many')?'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.':c.includes('network')?'אין חיבור לאינטרנט או שהשירות חסום ברשת הזאת.':'משהו השתבש. נסה שוב.')}
 let authMode='in';
