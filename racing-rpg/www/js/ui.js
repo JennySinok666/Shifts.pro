@@ -23,7 +23,7 @@ let partsFilter = 'all';
 let selectIdx = 0;
 let shopTab = 'parts';
 let dealerSel = null;
-const CLS_COLOR = { D: '#9aa4ae', C: '#52d46a', B: '#3fa2ff', A: '#b86bff', S: '#ff9a1f' };
+const CLS_COLOR = { D: '#9aa4ae', C: '#52d46a', B: '#3fa2ff', A: '#b86bff', S: '#ff9a1f', L: '#ffd23f' };
 const SOURCE_TAG = { crate: '🎁 Crates only', race: '🏆 Race wins only' };
 
 export function initUI(appApi) {
@@ -465,8 +465,9 @@ function renderDealer() {
   const sel = dealerSel && CAR_BY_ID[dealerSel];
   return `
     <p class="muted">New cars unlock for purchase as you level up. Tap a car to preview it.</p>
-    ${sel ? `<div class="dealer-card" style="--cc:${CLS_COLOR[sel.cls]}">
-      <div class="dc-head"><b>${sel.name}</b><i class="cls">${sel.cls}</i></div>
+    ${sel ? `<div class="dealer-card ${sel.cls === 'L' ? 'legend' : ''}" style="--cc:${CLS_COLOR[sel.cls]}">
+      <div class="dc-head"><b>${sel.name}</b><i class="cls">${sel.cls === 'L' ? '★' : sel.cls}</i></div>
+      ${sel.cls === 'L' ? '<div class="legend-tag">★ LEGENDARY</div>' : ''}
       <div class="cc-real">Inspired by ${sel.real}</div>
       <div class="cc-desc">${sel.label}</div>
       ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].label}</span><div class="bar"><div style="width:${(sel.base[k] / max) * 100}%"></div></div><em>${sel.base[k]}</em></div>`).join('')}
@@ -476,8 +477,8 @@ function renderDealer() {
     </div>` : ''}
     <div class="car-list">${CARS.map(car => {
       const owned = st.ownedCars.includes(car.id), open = S.carUnlocked(car);
-      return `<button class="car-row ${dealerSel === car.id ? 'cur' : ''} ${open ? '' : 'locked'}" data-dealer="${car.id}">
-        <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls}</i>
+      return `<button class="car-row ${dealerSel === car.id ? 'cur' : ''} ${open ? '' : 'locked'} ${car.cls === 'L' ? 'legend' : ''}" data-dealer="${car.id}">
+        <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls === 'L' ? '★' : car.cls}</i>
         <div><b>${car.name}</b><small>${car.real}</small></div>
         <span>${owned ? '✔' : open ? `🪙 ${car.price.toLocaleString()}` : `🔒 Lv ${car.unlock}`}</span>
       </button>`;

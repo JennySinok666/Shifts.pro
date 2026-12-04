@@ -1,0 +1,9 @@
+{"id":"jeep","blend":"../../../models-src/jeep/Wranglerpack.blend","out":"../../www/models/jeep",
+ "source":{"title":"Jeep Wrangler","url":"https://www.blendswap.com/blends/view/70038","license":"CC-BY-SA 3.0","author":"Gorion"},
+ "wheelbase":2.95,"target":42000,"maxSub":1,
+ "exclude":["^Ground$","^BG Wall$","^Jeeplogo$","^Breaks","^Circle\\.00[45]$","^Rims$","^Weels$","^Camera","^Lamp"],
+ "tyres":"^$NONE",
+ "wheelsObj":"Weels",
+ "ratio":{"SideLights":0.05},
+ "matmap":{"CarPaint":"paint","Windows2?":"glass","WindowsBlack":"glass","BlackPlastic":"black","MatelicBlack":"black","Cooler":"trim","Shiny":"chrome","Chrome":"chrome","LightsGlass":"lens","LightsGlossy":"chrome","Blinker":"indicator","LightsGlassRed":"taillight","Chairs":"black","Logo":"chrome","Rim":"trim"},
+ "default":"black"}

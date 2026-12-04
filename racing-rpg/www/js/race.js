@@ -123,6 +123,8 @@ export class Race {
       vx: 0, vz: 0, yawRate: 0, latSpeed: 0,
       mass, inertia: mass * (hl * hl + hw * hw) / 3,
       hl, hw, cOff: (def.front + def.rear) / 2,
+      // tall cars (4x4, trucks) get a higher chase cam so they don't hide the road
+      camLift: Math.max(0, new THREE.Box3().setFromObject(mesh).max.y - 1.45) * 0.9,
       roll: 0, pitch: 0, rollV: 0, pitchV: 0, bumpY: 0,
       nitro: o.isPlayer ? 50 : 40, nitroOn: false, needRelease: false, launchT: 0,
       idx: 0, along: 0, prevAlong: 0, lap: 0, finished: false, finishTime: 0,
@@ -721,10 +723,10 @@ export class Race {
     const fwdX = Math.sin(c.heading), fwdZ = Math.cos(c.heading);
     // low, tight chase cam that pulls back a little with speed (and more on nitro)
     const sp = clamp(Math.max(0, c.speed) / 60, 0, 1), back = 7.0 + sp * 0.8 + (c.boost ? 0.6 : 0);
-    const desired = new THREE.Vector3(c.x - fwdX * back, 2.75 + sp * 0.15, c.z - fwdZ * back);
+    const desired = new THREE.Vector3(c.x - fwdX * back, 2.75 + c.camLift + sp * 0.15, c.z - fwdZ * back);
     if (snap) this.camera.position.copy(desired);
     else this.camera.position.lerp(desired, Math.min(1, dt * 6));
-    const look = new THREE.Vector3(c.x + fwdX * 6, 1.05, c.z + fwdZ * 6);
+    const look = new THREE.Vector3(c.x + fwdX * 6, 1.05 + c.camLift * 0.5, c.z + fwdZ * 6);
     if (this.shake > 0) {
       this.shake -= dt;
       look.x += (Math.random() - 0.5) * this.shake; look.y += (Math.random() - 0.5) * this.shake;

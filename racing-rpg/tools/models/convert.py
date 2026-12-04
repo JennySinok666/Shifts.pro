@@ -38,6 +38,16 @@ for o in bpy.data.objects:
         bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
         mn = Vector([min(v[i] for v in bb) for i in range(3)]); mx = Vector([max(v[i] for v in bb) for i in range(3)])
         wheels.append(((mn + mx) / 2, (mx.z - mn.z) / 2, mx.x - mn.x))
+if cfg.get('wheelsObj'):  # all four tyres in one object: split its evaluated mesh into quadrants
+    o = bpy.data.objects[cfg['wheelsObj']]
+    me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    vs = [o.matrix_world @ v.co for v in me.vertices]
+    cx = sum(v.x for v in vs) / len(vs); cy = (min(v.y for v in vs) + max(v.y for v in vs)) / 2
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            q = [v for v in vs if (v.x - cx) * sx > 0 and (v.y - cy) * sy > 0]
+            mn = Vector([min(v[i] for v in q) for i in range(3)]); mx = Vector([max(v[i] for v in q) for i in range(3)])
+            wheels.append(((mn + mx) / 2, (mx.z - mn.z) / 2, mx.x - mn.x))
 assert len(wheels) == 4, wheels
 front = sorted(wheels, key=lambda w: w[0].y)[:2]   # model front is -Y
 rear = sorted(wheels, key=lambda w: w[0].y)[2:]

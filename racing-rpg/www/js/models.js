@@ -12,11 +12,13 @@ import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 export const MODEL_FILES = {
   stallion: { file: 'models/stallion.gltf.json' },
   r34: { file: 'models/r34.gltf.json' },
+  jeep: { file: 'models/jeep.gltf.json' },
 };
 
 /** attribution shown on the Credits screen (CC-BY requires naming the author) */
 export const MODEL_CREDITS = [
   { car: 'Stallion GT', title: 'Ford Mustang GT', author: null, license: 'CC0 1.0', url: 'https://blendswap.com/blend/21904' },
+  { car: 'Trail 4x4', title: 'Jeep Wrangler', author: 'Gorion', license: 'CC-BY-SA 3.0 (fan art, non-commercial)', url: 'https://www.blendswap.com/blends/view/70038' },
   { car: 'R34 Kaze', title: 'Nissan Skyline R34 GT-R', author: 'tikiteyboo', license: 'CC-BY 3.0', url: 'https://blendswap.com/blend/21982' },
 ];
 

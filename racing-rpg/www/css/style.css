@@ -320,3 +320,9 @@ body.racing #ui { display: none; }
 .credits { padding-left: 18px; margin: 6px 0 12px; font-size: 13px; line-height: 1.45; }
 .credits li { margin-bottom: 8px; }
 .credits small { opacity: .65; word-break: break-all; }
+/* legendary car */
+.car-row.legend { border-color: #ffd23f; background: linear-gradient(100deg, rgba(255,210,63,.16), rgba(255,140,0,.06) 60%, rgba(255,210,63,.16)); box-shadow: 0 0 14px rgba(255,200,60,.25); }
+.car-row.legend b { color: #ffd23f; }
+.dealer-card.legend { box-shadow: 0 0 0 1px #ffd23f, 0 0 24px rgba(255,200,60,.3); }
+.legend-tag { display: inline-block; margin: 2px 0 6px; padding: 2px 10px; border-radius: 99px; font-weight: 900; font-size: 12px; letter-spacing: .12em; color: #1a1200; background: linear-gradient(90deg, #ffe680, #ffb300, #ffe680); background-size: 200% 100%; animation: legendShine 2.4s linear infinite; }
+@keyframes legendShine { to { background-position: -200% 0; } }

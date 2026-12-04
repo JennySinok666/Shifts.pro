@@ -123,11 +123,6 @@ export const BRAND_BY_ID = Object.fromEntries(BRANDS.map(b => [b.id, b]));
 export const CARS = [
   // ---- starters ----
   {
-    id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 2500, starter: true, unlock: 1, cls: 'D',
-    label: 'Japanese tuning legend — strong nitro and high top speed',
-    base: { speed: 44, accel: 38, handling: 34, nitro: 42, luck: 10 }, mass: 1.5, defaultPaint: '#ff6a13', livery: 'none',
-  },
-  {
     id: 'r34', name: 'R34 Kaze', real: 'Nissan Skyline GT-R R34', body: 'r34', price: 2500, starter: true, unlock: 1, cls: 'D',
     label: 'All-wheel drive — the best grip and handling',
     base: { speed: 38, accel: 42, handling: 46, nitro: 32, luck: 10 }, mass: 1.56, defaultPaint: '#1f56c4', livery: 'none',
@@ -136,6 +131,11 @@ export const CARS = [
     id: 'stallion', name: 'Stallion GT', real: 'Ford Mustang GT', body: 'stallion', price: 2500, starter: true, unlock: 1, cls: 'D',
     label: 'American V8 muscle — fast on straights, heavy in corners',
     base: { speed: 47, accel: 40, handling: 28, nitro: 34, luck: 8 }, mass: 1.7, defaultPaint: '#c8102e', livery: 'twin',
+  },
+  {
+    id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Unlimited', body: 'trail', price: 2500, starter: true, unlock: 1, cls: 'D',
+    label: '4x4 off-roader — no off-road slowdown, heavy, shoves rivals, extra luck',
+    base: { speed: 36, accel: 38, handling: 32, nitro: 34, luck: 26 }, mass: 2.0, defaultPaint: '#7a9a3f', fx: { offroadResist: 65 }, livery: 'none',
   },
   // ---- dealership (unlock by level, then buy) ----
   {
@@ -147,11 +147,6 @@ export const CARS = [
     id: 'roadster', name: 'Kaze Roadster', real: 'Mazda MX-5 (ND)', body: 'roadster', price: 2200, unlock: 3, cls: 'D',
     label: 'Lightweight roadster — best handling in its class',
     base: { speed: 36, accel: 40, handling: 52, nitro: 30, luck: 16 }, mass: 1.08, defaultPaint: '#b5121b', livery: 'none',
-  },
-  {
-    id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Rubicon', body: 'trail', price: 3000, unlock: 4, cls: 'C',
-    label: '4x4 off-roader — no off-road slowdown, heavy, shoves rivals, extra luck',
-    base: { speed: 34, accel: 38, handling: 32, nitro: 32, luck: 24 }, mass: 2.0, defaultPaint: '#3b5a2a', fx: { offroadResist: 65 }, livery: 'none',
   },
   {
     id: 'rally', name: 'Pleiad STI', real: 'Subaru WRX STI', body: 'rally', price: 3600, unlock: 5, cls: 'C',
@@ -192,6 +187,12 @@ export const CARS = [
     id: 'toro', name: 'Toro V10', real: 'Lamborghini Huracán', body: 'toro', price: 14000, unlock: 18, cls: 'S',
     label: 'Italian V10 supercar — the fastest in the game',
     base: { speed: 66, accel: 60, handling: 52, nitro: 46, luck: 6 }, mass: 1.42, defaultPaint: '#7cc21b', livery: 'none',
+  },
+  // ---- legendary ----
+  {
+    id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 25000, unlock: 22, cls: 'L',
+    label: 'LEGENDARY — the 2JZ tuning icon: top speed, monster nitro and lucky drops',
+    base: { speed: 68, accel: 64, handling: 56, nitro: 60, luck: 18 }, mass: 1.45, defaultPaint: '#ff6a13', livery: 'none',
   },
 ];
 export const CAR_BY_ID = Object.fromEntries(CARS.map(c => [c.id, c]));

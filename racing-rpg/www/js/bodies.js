@@ -300,6 +300,7 @@ function fitMounts(def) {
   mt.stacks = [def.deck[1] + 0.3, def.deck[2] + 0.6];
   // nitro bottles behind the seats: keep them well under the roof line
   if (mt.nitro.mode === 'cabin') def.nitroTop = top(mt.nitro.z) - 0.12;
+  if (mt.nitro.mode === 'roof') mt.nitro = { ...mt.nitro, pos: [0, top(mt.nitro.pos[2]) + 0.03, mt.nitro.pos[2]] };
   mt.sill = bot(0) + 0.1;
 }
 
@@ -452,20 +453,20 @@ export const BODIES = {
 
   // ---- Jeep Wrangler Rubicon (2-door) inspired ----
   trail: makeBody({
-    z0: -1.82, z1: 2.02, wheelR: 0.42, tireW: 0.32, track: 0.85, axleF: 1.23, axleR: -1.23, archR: 0.5, square: 1,
-    offroadTires: true,
-    halfW: [[-1.82, 0.77], [-1.76, 0.8], [1.0, 0.8], [1.85, 0.78], [2.02, 0.74]],
-    botY: [[-1.82, 0.62], [2.02, 0.62]],
-    topY: [[-1.82, 1.16], [-1.74, 1.21], [0.6, 1.22], [1.9, 1.17], [2.02, 1.09]],
-    beltY: [[-1.82, 1.12], [-1.74, 1.19], [0.6, 1.19], [1.9, 1.14], [2.02, 1.05]],
+    z0: -2.21, z1: 2.16, wheelR: 0.4, tireW: 0.31, track: 0.86, axleF: 1.475, axleR: -1.475, archR: 0.5, square: 1,
+    offroadTires: true, model: 'jeep', modelFit: { z: 0 },
+    halfW: [[-2.21, 0.88], [-2.1, 0.92], [1.9, 0.92], [2.16, 0.86]],
+    botY: [[-2.093, 0.62], [2.323, 0.62]],
+    topY: [[-2.093, 1.16], [-2.001, 1.21], [0.69, 1.22], [2.185, 1.17], [2.323, 1.09]],
+    beltY: [[-2.093, 1.12], [-2.001, 1.19], [0.69, 1.19], [2.185, 1.14], [2.323, 1.05]],
     green: {
-      z0: -1.79, z1: 0.74,
-      roof: [[-1.79, 1.19], [-1.77, 1.86], [0.42, 1.89], [0.74, 1.22]],
+      z0: -2.06, z1: 0.85,
+      roof: [[-2.058, 1.19], [-2.035, 1.86], [0.483, 1.89], [0.851, 1.22]],
       wb: 0.78, wt: 0.75,
-      plateau: [-1.76, 0.4], side: [[-1.62, -0.52], [-0.32, 0.4]], bpillars: [[-0.52, -0.32]], roofMat: 'black', railMat: 'black',
+      plateau: [-2.02, 0.46], side: [[-1.86, -0.6], [-0.37, 0.46]], bpillars: [[-0.6, -0.37]], roofMat: 'black', railMat: 'black',
     },
-    hoodZ: 1.45, deckZ: -1.6, roofZ: -0.6, deck: [0, 1.89, -1.5], exhaustY: 0.55, stockTips: [[0.6, 0.55]],
-    nitroMount: { mode: 'roof', pos: [0, 1.92, -0.65] }, cabin: { rear: -1.0 },
+    hoodZ: 1.6, deckZ: -1.9, roofZ: -0.7, deck: [0, 1.89, -1.8], exhaustY: 0.55, stockTips: [[0.6, 0.55]],
+    nitroMount: { mode: 'roof', pos: [0, 1.92, -0.75] }, cabin: { rear: -1.15 },
     spoilerUp: 0.35, spoilerSpan: 1.45, stackAt: [1.22, 0.95],
     extra(g, P, d) {
       const { sp } = d;
