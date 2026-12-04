@@ -42,7 +42,7 @@ const api = {
     const car = CAR_BY_ID[S.state.carId];
     document.body.classList.add('racing');
     garage.active = false;
-    race = new Race(renderer, event, { body: car.body, paint: S.state.paint, items: equippedMap(), stats: total, fx }, {
+    race = new Race(renderer, event, { body: car.body, mass: car.mass, paint: S.state.paint, items: equippedMap(), stats: total, fx }, {
       onFinish(result) {
         const rewards = S.computeRewards(event, result.place, race.cars.length);
         rewards.items.forEach(i => { i.isNew = true; });

@@ -3,7 +3,7 @@
 // ============================================================
 import {
   STAT_KEYS, RARITIES, RARITY_INDEX, SLOTS, SLOT_IDS, SLOT_BY_ID, PART_NAMES, RARITY_SUFFIX,
-  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
+  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, CAR_PRICE, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
 } from './data.js';
 
 const SAVE_KEY = 'gearsaga.save.v1';
@@ -23,6 +23,8 @@ export function newGame(carId) {
   state = {
     version: 1,
     carId,
+    ownedCars: [carId],
+    paints: {},
     paint: car.defaultPaint,
     level: 1, xp: 0, coins: 200, skillPoints: 1,
     skills: {},
@@ -47,6 +49,13 @@ export function load() {
   if (!raw) return null;
   try {
     state = JSON.parse(raw);
+    // migrate saves from the first version (cartoon cars)
+    const old = { stinger: 'r34', bullhorn: 'stallion', dunerat: 'trail' };
+    if (old[state.carId]) { state.carId = old[state.carId]; state.paint = CAR_BY_ID[state.carId].defaultPaint; }
+    if (!CAR_BY_ID[state.carId]) state.carId = 'r34';
+    state.ownedCars = (state.ownedCars || [state.carId]).map(c => old[c] || c).filter(c => CAR_BY_ID[c]);
+    if (!state.ownedCars.includes(state.carId)) state.ownedCars.push(state.carId);
+    state.paints = state.paints || {};
     return state;
   } catch { return null; }
 }
@@ -229,6 +238,24 @@ export function applyRewards(event, place, rewards) {
   const levels = addXp(rewards.xp);
   save();
   return levels;
+}
+
+// ---------- Car garage ----------
+export function carPrice(car) { return car.starter ? CAR_PRICE : car.price; }
+export function buyCar(car) {
+  if (state.ownedCars.includes(car.id)) return true;
+  const price = carPrice(car);
+  if (state.coins < price) return false;
+  state.coins -= price;
+  state.ownedCars.push(car.id);
+  switchCar(car);
+  return true;
+}
+export function switchCar(car) {
+  state.paints[state.carId] = state.paint;
+  state.carId = car.id;
+  state.paint = state.paints[car.id] || car.defaultPaint;
+  save();
 }
 
 // ---------- Shop ----------

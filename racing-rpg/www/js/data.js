@@ -97,24 +97,35 @@ export const BRANDS = [
 ];
 export const BRAND_BY_ID = Object.fromEntries(BRANDS.map(b => [b.id, b]));
 
-// ---------- Starter cars ----------
+// ---------- Cars (modeled after real cars; names kept generic — see README) ----------
 export const CARS = [
   {
-    id: 'stinger', name: 'Stinger', he: 'האצ\'בק זריז — שליטה מעולה, מהירות בינונית',
-    body: 'hatch', base: { speed: 30, accel: 42, handling: 46, nitro: 30, luck: 10 },
-    defaultPaint: '#ff4d6d',
+    id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 0, starter: true,
+    he: 'אגדת הטיונינג היפנית — ניטרו חזק ומהירות מרבית גבוהה',
+    base: { speed: 44, accel: 38, handling: 34, nitro: 42, luck: 10 }, mass: 1.5, defaultPaint: '#ff6a13',
   },
   {
-    id: 'bullhorn', name: 'Bullhorn', he: 'מאסל-קאר — מהיר מאוד בישורות, כבד בפניות',
-    body: 'muscle', base: { speed: 46, accel: 36, handling: 26, nitro: 36, luck: 8 },
-    defaultPaint: '#3d7bff',
+    id: 'r34', name: 'R34 Kaze', real: 'Nissan Skyline GT-R R34', body: 'r34', price: 0, starter: true,
+    he: 'הנעה כפולה — השליטה והאחיזה הטובות ביותר',
+    base: { speed: 38, accel: 42, handling: 46, nitro: 32, luck: 10 }, mass: 1.56, defaultPaint: '#1f56c4',
   },
   {
-    id: 'dunerat', name: 'Dune Rat', he: 'באגי שטח — מאוזן, לא נבהל מחול ובוץ, ויותר מזל',
-    body: 'buggy', base: { speed: 34, accel: 40, handling: 36, nitro: 30, luck: 20 },
-    defaultPaint: '#ffb020', fx: { offroadResist: 40 },
+    id: 'stallion', name: 'Stallion GT', real: 'Ford Mustang GT', body: 'stallion', price: 0, starter: true,
+    he: 'מאסל-קאר אמריקאי V8 — מהיר בישורות, כבד בפניות',
+    base: { speed: 47, accel: 40, handling: 28, nitro: 34, luck: 8 }, mass: 1.7, defaultPaint: '#c8102e',
+  },
+  {
+    id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Rubicon', body: 'trail', price: 0, starter: true,
+    he: 'שטח 4x4 — לא מאט מחוץ לכביש, כבד ודוחף יריבים, ויותר מזל',
+    base: { speed: 30, accel: 36, handling: 30, nitro: 30, luck: 22 }, mass: 2.0, defaultPaint: '#3b5a2a', fx: { offroadResist: 65 },
+  },
+  {
+    id: 'c8', name: 'Vortex C8', real: 'Chevrolet Corvette C8', body: 'c8', price: 6000, starter: false,
+    he: 'סופר-קאר מנוע אמצעי — הכי מהיר במשחק',
+    base: { speed: 52, accel: 46, handling: 42, nitro: 32, luck: 6 }, mass: 1.53, defaultPaint: '#f2b705',
   },
 ];
+export const CAR_PRICE = 2500; // price of any non-owned starter car in the garage
 export const CAR_BY_ID = Object.fromEntries(CARS.map(c => [c.id, c]));
 export const PAINTS = ['#ff4d6d', '#3d7bff', '#ffb020', '#2fd27a', '#b86bff', '#f5f5f5', '#2b2d42', '#ff7ae0'];
 

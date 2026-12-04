@@ -49,7 +49,8 @@ const FX_TEXT = {
 // ---------------- Car select ----------------
 export function showSelect() {
   panel = null;
-  const c = CARS[selectIdx];
+  const starters = CARS.filter(c => c.starter);
+  const c = starters[selectIdx];
   app.garage.setCar(c.body, c.defaultPaint, {});
   app.garage.setShift('select');
   const max = 50;
@@ -58,9 +59,10 @@ export function showSelect() {
       <div class="logo">GEAR<span>SAGA</span></div>
       <div class="tagline">RPG של מירוצים — אסוף חלקים, בנה סטים, שלוט במסלול</div>
       <div class="car-cards">
-        ${CARS.map((car, i) => `
+        ${starters.map((car, i) => `
           <button class="car-card ${i === selectIdx ? 'sel' : ''}" data-car="${i}">
             <div class="cc-name" style="color:${car.defaultPaint}">${car.name}</div>
+            <div class="cc-real">בהשראת ${car.real}</div>
             <div class="cc-desc">${car.he}</div>
             ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].he}</span><div class="bar"><div style="width:${(car.base[k] / max) * 100}%"></div></div></div>`).join('')}
           </button>`).join('')}
@@ -69,7 +71,7 @@ export function showSelect() {
     </div>`;
   ui().querySelectorAll('[data-car]').forEach(b => b.onclick = () => { selectIdx = +b.dataset.car; sfx('click'); showSelect(); });
   $('[data-start]').onclick = () => {
-    S.newGame(CARS[selectIdx].id);
+    S.newGame(starters[selectIdx].id);
     sfx('levelup');
     showHub();
     toast('ברוך הבא! קיבלת 2 חלקי מתנה ונקודת כישור 🎁');
@@ -188,6 +190,14 @@ function bindPanel(p) {
     revealModal([item], 'נפתח ארגז!');
   });
   // car
+  p.querySelectorAll('[data-car-id]').forEach(b => b.onclick = () => {
+    const car = CAR_BY_ID[b.dataset.carId];
+    if (S.state.carId === car.id) return;
+    if (S.state.ownedCars.includes(car.id)) { S.switchCar(car); sfx('equip'); showHub('car'); return; }
+    const price = S.carPrice(car);
+    if (S.state.coins < price) { sfx('error'); toast(`צריך ${price.toLocaleString()} 🪙`); return; }
+    confirmModal(`לקנות את ${car.name} תמורת ${price.toLocaleString()} מטבעות?`, () => { S.buyCar(car); sfx('levelup'); showHub('car'); toast(`🚗 ${car.name} נוסף למוסך!`); });
+  });
   p.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { S.state.paint = b.dataset.paint; S.save(); sfx('equip'); showHub('car'); });
   const reset = p.querySelector('[data-reset]');
   if (reset) reset.onclick = () => confirmModal('למחוק את כל ההתקדמות ולהתחיל מחדש?', () => { S.resetSave(); showSelect(); });
@@ -378,6 +388,14 @@ function renderCarPanel() {
       </div>`).join('') : '<p class="muted">התקן 2+ חלקים מאותו יצרן כדי להפעיל בונוס סט.</p>'}
     <h3>אפקטים מיוחדים</h3>
     ${fxList.length ? `<ul class="fx-list">${fxList.map(t => `<li>✨ ${t}</li>`).join('')}</ul>` : '<p class="muted">אין עדיין — השג אותם מסטים ומעץ הכישורים.</p>'}
+    <h3>המוסך שלך</h3>
+    <div class="car-list">${CARS.map(car => {
+      const owned = st.ownedCars.includes(car.id), cur = st.carId === car.id, price = S.carPrice(car);
+      return `<button class="car-row ${cur ? 'cur' : ''}" data-car-id="${car.id}">
+        <div><b>${car.name}</b><small>בהשראת ${car.real}</small></div>
+        <span>${cur ? 'בשימוש' : owned ? 'בחר' : `🪙 ${price.toLocaleString()}`}</span>
+      </button>`;
+    }).join('')}</div>
     <h3>צבע</h3>
     <div class="paints">${PAINTS.map(p => `<button class="paint ${st.paint === p ? 'on' : ''}" style="background:${p}" data-paint="${p}"></button>`).join('')}</div>
     <h3>סטטיסטיקה</h3>
