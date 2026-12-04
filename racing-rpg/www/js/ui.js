@@ -106,6 +106,7 @@ export function showHub(openPanel = panel) {
       </div>
       <div class="coins">🪙 ${st.coins.toLocaleString()}</div>
       <div class="power">💪 ${Math.round(power)}</div>
+      ${S.admin ? '<button class="admin-tag" data-admin title="Admin tools">ADMIN</button>' : ''}
       <button class="icon-btn" data-settings title="Settings">⚙️</button>
     </div>
     ${panel ? `<div class="panel" data-panel>${renderPanel(panel)}</div>` : `
@@ -142,6 +143,7 @@ function bindHub() {
     showHub(panel === id && b.classList.contains('nav-btn') ? null : id);
   });
   const st = $('[data-settings]'); if (st) st.onclick = () => { sfx('click'); showSettings(); };
+  const ad = $('[data-admin]'); if (ad) ad.onclick = () => { sfx('click'); showAdmin(); };
   const p = $('[data-panel]');
   if (p) bindPanel(p);
 }
@@ -161,7 +163,7 @@ function bindPanel(p) {
   // events
   p.querySelectorAll('[data-event]').forEach(b => b.onclick = () => {
     const ev = EVENTS.find(e => e.id === b.dataset.event);
-    if (ev.level > S.state.level + 1) { sfx('error'); toast(`Requires level ${ev.level - 1}`); return; }
+    if (!S.eventUnlocked(ev)) { sfx('error'); toast(`Requires level ${ev.level - 1}`); return; }
     sfx('click');
     app.startRace(ev);
   });
@@ -269,7 +271,7 @@ function renderEvents() {
     <div class="panel-head"><h2>🏁 Race events</h2><button class="icon-btn" data-close>✕</button></div>
     <div class="event-list">
       ${EVENTS.map(ev => {
-        const locked = ev.level > lvl + 1;
+        const locked = !S.eventUnlocked(ev);
         const best = S.state.best[ev.id];
         const th = THEMES[ev.theme];
         return `<button class="event-card ${locked ? 'locked' : ''}" data-event="${ev.id}" style="--sky1:${th.sky[0]};--sky2:${th.sky[1]}">
@@ -598,6 +600,9 @@ function showSettings() {
       <button class="btn ghost small" data-refresh>🔄 Load latest version</button>
       <button class="btn ghost small" data-credits>📜 Credits</button>
     </div>
+    <h3>Testing</h3>
+    <label class="set-row"><span style="flex:1">🛠️ Admin mode<br><small class="muted">Everything unlocked, on a separate test save</small></span><button class="toggle ${S.admin ? 'on' : ''}" data-admintoggle>${S.admin ? 'On' : 'Off'}</button></label>
+    ${S.admin ? '<button class="btn small glow" data-admintools>🛠️ Admin tools</button>' : ''}
     <h3 class="danger-h">Danger zone</h3>
     <button class="btn danger small" data-reset>🗑️ Reset saved progress</button>
     <div class="modal-actions"><button class="btn ghost" data-mclose>Close</button></div>`, m => {
@@ -615,6 +620,81 @@ function showSettings() {
     m.querySelector('[data-refresh]').onclick = () => { sfx('click'); reloadLatest(); };
     m.querySelector('[data-credits]').onclick = () => { sfx('click'); showCredits(); };
     m.querySelector('[data-reset]').onclick = () => { sfx('click'); confirmReset(); };
+    m.querySelector('[data-admintoggle]').onclick = () => { sfx('click'); S.admin ? switchAdmin(false) : confirmAdmin(); };
+    const at = m.querySelector('[data-admintools]'); if (at) at.onclick = () => { sfx('click'); showAdmin(); };
+  });
+}
+
+// ---------------- Admin (test) mode ----------------
+function confirmAdmin() {
+  modal(`<h2>🛠️ Admin mode</h2>
+    <p class="confirm-text">Opens <b>everything</b> for testing: all cars, all races and tracks, max level, unlimited coins and skill points, plus a tool to create any part (any slot, brand and rarity).<br><br>
+    It runs on a <b>separate test save</b>: your real progress is kept safe and comes back exactly as it was when you turn admin mode off.</p>
+    <div class="modal-actions"><button class="btn glow" data-yes>Turn on</button><button class="btn ghost" data-mclose>Cancel</button></div>`,
+  m => { m.querySelector('[data-yes]').onclick = () => switchAdmin(true); });
+}
+function switchAdmin(on) {
+  closeModal();
+  const st = S.setAdmin(on);
+  if (st) showHub(null); else showSelect();
+  toast(on ? '🛠️ Admin mode on: test save loaded' : 'Admin mode off: your progress is back');
+}
+
+let adminPick = { slot: 'all', brand: 'volkar', rarity: 'legendary', level: null, equip: true };
+function showAdmin() {
+  const st = S.state, a = adminPick;
+  if (a.level == null) a.level = st.level;
+  const opt = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  modal(`<h2>🛠️ Admin tools</h2>
+    <p class="muted small">Test save · Level ${st.level} · 🪙 ${st.coins.toLocaleString()} · ${st.inventory.length} parts · ${st.skillPoints} skill points</p>
+    <h3>Create parts</h3>
+    <div class="admin-grid">
+      <label>Slot<select data-a="slot">${opt([['all', 'All 6 slots (full set)'], ...SLOTS.map(s => [s.id, `${s.icon} ${s.label}`])], a.slot)}</select></label>
+      <label>Brand<select data-a="brand">${opt(BRANDS.map(b => [b.id, b.name + (SOURCE_TAG[b.source] ? ' (' + (b.source === 'crate' ? 'crate' : 'race') + ' only)' : '')]), a.brand)}</select></label>
+      <label>Rarity<select data-a="rarity">${opt(RARITIES.map(r => [r.id, r.label]), a.rarity)}</select></label>
+      <label>Part level<select data-a="level">${opt(Array.from({ length: MAX_LEVEL }, (_, i) => [i + 1, i + 1]), a.level)}</select></label>
+    </div>
+    <label class="set-row"><span>Equip right away</span><button class="toggle ${a.equip ? 'on' : ''}" data-aequip>${a.equip ? 'On' : 'Off'}</button></label>
+    <div class="set-btns">
+      <button class="btn glow small" data-agive>➕ Create</button>
+      <button class="btn ghost small" data-aeverything>📦 One of every part (all brands × slots)</button>
+    </div>
+    <h3>Player</h3>
+    <div class="admin-grid">
+      <label>Player level<select data-alevel>${opt(Array.from({ length: MAX_LEVEL }, (_, i) => [i + 1, i + 1]), st.level)}</select></label>
+    </div>
+    <div class="set-btns">
+      <button class="btn ghost small" data-acoins>🪙 +1,000,000 coins</button>
+      <button class="btn ghost small" data-askmax>🌳 Max all skills</button>
+      <button class="btn ghost small" data-askreset>↩️ Reset skills</button>
+      <button class="btn ghost small" data-aclear>🧹 Remove unequipped parts</button>
+    </div>
+    <h3 class="danger-h">Test save</h3>
+    <button class="btn danger small" data-arestart>♻️ Start a fresh test save</button>
+    <div class="modal-actions"><button class="btn ghost" data-mclose>Close</button></div>`, m => {
+    m.querySelectorAll('[data-a]').forEach(sel => sel.onchange = () => { a[sel.dataset.a] = sel.dataset.a === 'level' ? +sel.value : sel.value; });
+    const eq = m.querySelector('[data-aequip]');
+    eq.onclick = () => { a.equip = !a.equip; eq.classList.toggle('on', a.equip); eq.textContent = a.equip ? 'On' : 'Off'; sfx('click'); };
+    const done = msg => { sfx('loot'); toast(msg); showHub(); showAdmin(); };
+    m.querySelector('[data-agive]').onclick = () => {
+      const slots = a.slot === 'all' ? SLOTS.map(s => s.id) : [a.slot];
+      slots.forEach(sl => S.adminGive(sl, a.brand, a.rarity, a.level, a.equip));
+      done(`Created ${slots.length} ${RARITY(a.rarity).label} ${BRAND_BY_ID[a.brand].name} part${slots.length > 1 ? 's' : ''}`);
+    };
+    m.querySelector('[data-aeverything]').onclick = () => {
+      BRANDS.forEach(b => SLOTS.forEach(sl => S.adminGive(sl.id, b.id, a.rarity, a.level, false)));
+      done(`Created ${BRANDS.length * SLOTS.length} ${RARITY(a.rarity).label} parts`);
+    };
+    m.querySelector('[data-alevel]').onchange = e => { S.adminSet({ level: +e.target.value, xp: 0 }); done(`Level set to ${e.target.value}`); };
+    m.querySelector('[data-acoins]').onclick = () => { S.adminSet({ coins: st.coins + 1000000 }); done('+1,000,000 coins'); };
+    m.querySelector('[data-askmax]').onclick = () => { S.adminMaxSkills(); done('All skills maxed'); };
+    m.querySelector('[data-askreset]').onclick = () => { S.adminResetSkills(); done('Skills reset'); };
+    m.querySelector('[data-aclear]').onclick = () => {
+      const eqIds = new Set(Object.values(st.equipped));
+      S.adminSet({ inventory: st.inventory.filter(i => eqIds.has(i.id)) });
+      done('Unequipped parts removed');
+    };
+    m.querySelector('[data-arestart]').onclick = () => { S.resetSave(); S.newAdminGame(); done('Fresh test save'); };
   });
 }
 

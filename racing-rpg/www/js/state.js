@@ -3,17 +3,22 @@
 // ============================================================
 import {
   STAT_KEYS, RARITIES, RARITY_INDEX, SLOTS, SLOT_IDS, SLOT_BY_ID, PART_NAMES, RARITY_SUFFIX,
-  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, SHOP_MAX_RARITY, SHOP_SIZE, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
+  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, CARS, SHOP_MAX_RARITY, SHOP_SIZE, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
 } from './data.js';
 
 const SAVE_KEY = 'gearsaga.save.v1';
+// Admin (test) mode plays on its own sandbox save, so the real progress is never touched
+const ADMIN_SAVE_KEY = 'gearsaga.save.admin';
+const ADMIN_FLAG = 'gearsaga.admin';
+export let admin = (() => { try { return localStorage.getItem(ADMIN_FLAG) === '1'; } catch { return false; } })();
+const saveKey = () => (admin ? ADMIN_SAVE_KEY : SAVE_KEY);
 
-let memoryStore = null; // fallback when localStorage is unavailable (sandboxed previews)
+const memoryStore = {}; // fallback when localStorage is unavailable (sandboxed previews)
 function storeGet() {
-  try { return localStorage.getItem(SAVE_KEY); } catch { return memoryStore; }
+  try { return localStorage.getItem(saveKey()); } catch { return memoryStore[saveKey()] ?? null; }
 }
 function storeSet(v) {
-  try { localStorage.setItem(SAVE_KEY, v); } catch { memoryStore = v; }
+  try { localStorage.setItem(saveKey(), v); } catch { memoryStore[saveKey()] = v; }
 }
 
 export let state = null;
@@ -76,7 +81,46 @@ export function load() {
   } catch { return null; }
 }
 export function save() { if (state) storeSet(JSON.stringify(state)); }
-export function resetSave() { state = null; try { localStorage.removeItem(SAVE_KEY); } catch {} memoryStore = null; }
+export function resetSave() { state = null; try { localStorage.removeItem(saveKey()); } catch {} delete memoryStore[saveKey()]; }
+
+// ---------- Admin / test mode ----------
+/** switch admin mode on or off; loads the matching save (the admin sandbox is made on first use).
+ *  Returns the loaded state, or null when the real save does not exist yet. */
+export function setAdmin(on) {
+  save();
+  admin = !!on;
+  try { localStorage.setItem(ADMIN_FLAG, admin ? '1' : '0'); } catch {}
+  state = null;
+  if (load()) return state;
+  return admin ? newAdminGame() : null;
+}
+/** a sandbox save with everything open: every car, max level, lots of coins and skill points */
+export function newAdminGame() {
+  newGame(CARS.find(c => c.starter).id);
+  state.admin = true;
+  state.ownedCars = CARS.map(c => c.id);
+  state.level = MAX_LEVEL; state.xp = 0;
+  state.coins = 9999999;
+  state.skillPoints = 999;
+  for (const sl of SLOT_IDS) adminGive(sl, 'volkar', 'legendary', MAX_LEVEL, true);
+  save();
+  return state;
+}
+/** admin: put a part of any slot / brand / rarity / level in the inventory (and optionally equip it) */
+export function adminGive(slotId, brandId, rarityId, level = state.level, equipIt = false) {
+  const it = genItem(level, rarityId, slotId, brandId, BRAND_BY_ID[brandId].source === 'all' ? 'shop' : BRAND_BY_ID[brandId].source);
+  it.isNew = !equipIt;
+  state.inventory.push(it);
+  if (equipIt) state.equipped[slotId] = it.id;
+  save();
+  return it;
+}
+export function adminSet(patch) { Object.assign(state, patch); save(); }
+export function adminMaxSkills() {
+  for (const sk of SKILLS) state.skills[sk.id] = sk.max;
+  save();
+}
+export function adminResetSkills() { state.skills = {}; state.skillPoints = 999; save(); }
 
 // ---------- random helpers ----------
 export const rand = (a, b) => a + Math.random() * (b - a);
@@ -266,7 +310,8 @@ export function applyRewards(event, place, rewards) {
 
 // ---------- Car dealership / garage ----------
 export function carPrice(car) { return car.price; }
-export const carUnlocked = car => car.starter || state.level >= car.unlock;
+export const carUnlocked = car => admin || car.starter || state.level >= car.unlock;
+export const eventUnlocked = ev => admin || ev.level <= state.level + 1;
 export function buyCar(car) {
   if (state.ownedCars.includes(car.id)) return true;
   if (!carUnlocked(car)) return false;
