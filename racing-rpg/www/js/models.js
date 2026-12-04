@@ -21,16 +21,39 @@ export const MODEL_CREDITS = [
   { car: 'Stallion GT', title: 'Ford Mustang GT', author: null, license: 'CC0 1.0', url: 'https://blendswap.com/blend/21904' },
   { car: 'Trail 4x4', title: 'Jeep Wrangler', author: 'Gorion', license: 'CC-BY-SA 3.0 (fan art, non-commercial)', url: 'https://www.blendswap.com/blends/view/70038' },
   { car: 'MK4 Turbo', title: 'Toyota Supra 1995', author: 'MAC2001', license: 'CC-BY-SA 3.0', url: 'https://blendswap.com/blend/20275' },
+  { car: 'Wings & bumpers', title: 'The Breakers Yard 1.0 (car parts kit)', author: 'Britdawgmasterfunk', license: 'CC0', url: 'https://blendswap.com/blend/29497' },
   { car: 'R34 Kaze', title: 'Nissan Skyline R34 GT-R', author: 'tikiteyboo', license: 'CC-BY 3.0', url: 'https://blendswap.com/blend/21982' },
 ];
 
-const loaded = {}; // id -> { cats: { paint: BufferGeometry, ... } }
+const loaded = {};
+// equipment parts (wings, bumpers) from the Breakers Yard kit: one geometry per part,
+// centred on x/z with its base at y = 0 and the car's front towards +z
+const KIT_FILE = 'models/kit.gltf.json';
+const kit = {};
+export function kitPart(name) { return kit[name] || null; }
+ // id -> { cats: { paint: BufferGeometry, ... } }
 
 export function modelFor(id) { return loaded[id] || null; }
 
+async function loadKit(loader) {
+  try {
+    const gltf = await loader.parseAsync(await fetchAsGlb(KIT_FILE), '');
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      g.computeBoundingBox();
+      const bb = g.boundingBox;
+      g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+      g.computeBoundingBox();
+      kit[o.name] = g;
+    });
+  } catch (e) { console.warn('parts kit failed to load, using built-in parts', e); }
+}
+
 export async function preloadModels() {
   const loader = new GLTFLoader();
-  await Promise.all(Object.entries(MODEL_FILES).map(async ([id, m]) => {
+  await Promise.all([loadKit(loader), ...Object.entries(MODEL_FILES).map(async ([id, m]) => {
     try {
       const gltf = await loader.parseAsync(await fetchAsGlb(m.file), '');
       const cats = {};
@@ -48,7 +71,7 @@ export async function preloadModels() {
     } catch (e) {
       console.warn('model', id, 'failed to load, using the built-in body', e);
     }
-  }));
+  })]);
 }
 
 /**

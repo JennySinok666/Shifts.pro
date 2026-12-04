@@ -109,6 +109,8 @@ tools/models/            סקריפט ההמרה מ-Blender והגדרות לכ�
 | MK4 Turbo | [Toyota Supra 1995](https://blendswap.com/blend/20275) | MAC2001 | CC-BY-SA 3.0 |
 | Trail 4x4 | [Jeep Wrangler](https://www.blendswap.com/blends/view/70038) | Gorion | CC-BY-SA 3.0, מסומן כ-fan art: לא לשימוש מסחרי |
 
+חלקי השיפור (כנפיים, ספליטר, ליפ, פגוש כרום ובול-בר) לקוחים מ-[The Breakers Yard 1.0](https://blendswap.com/blend/29497) של Britdawgmasterfunk (CC0), דרך `tools/models/kit_export.py`. כשמתקינים כנף, הספוילר המקורי של הרכב יורד.
+
 הקרדיטים מופיעים גם במשחק: מוסך → Credits.
 
 ### המרת מודל חדש

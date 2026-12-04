@@ -10,6 +10,7 @@ import { M, paintMat, blobTexture, disposeObject } from './look.js';
 export { blobTexture, disposeObject };
 import { V, mesh, profileGeo, beam, tube, cylX, cylZ, box, roundBox, mergeStatic } from './geom.js';
 import { BODIES, buildBody } from './bodies.js';
+import { kitPart } from './models.js';
 
 // ---------- equipment ----------
 function glowInfo(item) {
@@ -136,6 +137,30 @@ function buildWheel(def, side, item, ud) {
   return root;
 }
 
+/**
+ * A part from the kit, scaled to `width` across the car. `hScale` stretches it vertically
+ * (taller uprights on trunks, shorter on hatches); `flip` turns parts modelled facing backwards.
+ */
+function kitMesh(name, mat, width, { hScale = 1, depth = null, flip = false } = {}) {
+  const geo = kitPart(name);
+  if (!geo) return null;
+  const sz = geo.boundingBox.getSize(new THREE.Vector3());
+  const k = width / sz.x;
+  const o = mesh(geo, mat);
+  o.scale.set(k, k * hScale, depth ? depth / sz.z : k);
+  if (flip) o.rotation.y = Math.PI;
+  return o;
+}
+// spoiler look -> kit part (5 = Phantom keeps its own glowing design)
+const KIT_SPOILER = {
+  0: { name: 'spoiler_gt', h: 1 }, 1: { name: 'spoiler_duck', h: 0.6 }, 2: { name: 'spoiler_twin', h: 1 },
+  4: { name: 'spoiler_roof', h: 0.45 }, // 3 (swan neck) keeps the built-in design: the kit wing does not sit on a trunk
+};
+const KIT_BUMPER = {
+  0: { name: 'bumper_splitter', w: 1.0, mat: 'carbon' }, 1: { name: 'bumper_lip', w: 1.0, mat: 'carbon' },
+  3: { name: 'bumper_chrome', w: 0.98, mat: 'chrome' }, 4: { name: 'bumper_bull', w: 0.8, mat: 'black' },
+};
+
 function buildSpoiler(def, item, ud) {
   const g = new THREE.Group();
   const { main, acc, led, b, idx } = brandMats(item, ud);
@@ -147,6 +172,17 @@ function buildSpoiler(def, item, ud) {
   const span = look === 4 ? def.mount.roofW * 0.95 : mt.span;
   const u = mt.up; // upright height: tall on trunks, short on hatch/roof edges
   g.position.set(...(look === 4 ? def.mount.roofFin : mt.pos));
+  const kp = KIT_SPOILER[look];
+  const km = kp && kitMesh(kp.name, b.id === 'apex' ? main : look === 0 || look === 3 ? M.carbon() : main, span * s,
+    { hScale: kp.h * (look === 4 ? 1 : Math.max(0.55, u)), depth: kp.depth, flip: kp.flip });
+  if (km) {
+    g.add(km);
+    // brand colour accent along the trailing edge, LED strip on higher rarities
+    const top = km.geometry.boundingBox.max.y * km.scale.y;
+    if (look === 0 || look === 3) g.add(mesh(box(span * s * 0.98, 0.012, 0.02), main, 0, top - 0.01, -0.02));
+    if (idx >= 2) g.add(mesh(box(span * s * 0.8, 0.012, 0.012), led, 0, top + 0.005, -0.04));
+    return g;
+  }
   if (look === 0) { // GT wing
     const up = 0.48 * s * u;
     for (const sx of [-0.45, 0.45]) g.add(mesh(box(0.025, up, 0.18), M.gunmetal(), sx * span / 1.6, up / 2, 0.02));
@@ -201,6 +237,14 @@ function buildBumper(def, item, ud) {
   // heights are authored for a low sports car (nose 0.22 .. 0.9 m) and remapped to this car's nose
   const fb = def.mount.frontBot, ft = def.mount.frontTop;
   const Y = y => fb + (y - 0.22) * (ft - fb) / 0.68;
+  const kb = KIT_BUMPER[look === 5 || look === 2 ? -1 : Math.min(look, 4)];
+  const mat = kb && (kb.mat === 'carbon' ? (b.id === 'apex' ? main : M.carbon()) : kb.mat === 'chrome' ? M.chrome() : M.matteBlack());
+  const kmb = kb && kitMesh(kb.name, mat, W * kb.w, { hScale: look === 4 ? Math.max(0.6, (ft - fb) / 0.7) : 1, flip: kb.flip });
+  if (kmb) {
+    kmb.position.y = look === 4 ? Y(0.28) : look === 3 ? Y(0.32) : fb - 0.01;
+    g.add(kmb);
+    return g;
+  }
   if (look === 0) { // splitter
     g.add(mesh(roundBox(W * 0.98, 0.025, 0.38, 0.01), b.id === 'apex' ? main : M.carbon(), 0, Y(0.25), 0.02));
     g.add(mesh(box(W * 0.98, 0.012, 0.012), b.id === 'apex' ? M.gold() : main, 0, Y(0.27), 0.21));
