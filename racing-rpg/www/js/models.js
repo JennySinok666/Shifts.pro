@@ -1,6 +1,6 @@
 // ============================================================
 //  Detailed car bodies converted from Blender models (see
-//  README "Car models"). Each .glb holds one mesh whose materials
+//  README "Car models"). Each .gltf.json holds one mesh whose materials
 //  are named by category (gs_paint, gs_glass, ...); the game swaps
 //  in its own materials so paint colour, liveries and lights work.
 //  Wheels are not in the files: the game's equipment wheels are used.
@@ -10,8 +10,8 @@ import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 /** body id -> file + measurements of the converted model (metres, game frame: +z forward) */
 export const MODEL_FILES = {
-  stallion: { file: 'models/stallion.glb' },
-  r34: { file: 'models/r34.glb' },
+  stallion: { file: 'models/stallion.gltf.json' },
+  r34: { file: 'models/r34.gltf.json' },
 };
 
 /** attribution shown on the Credits screen (CC-BY requires naming the author) */

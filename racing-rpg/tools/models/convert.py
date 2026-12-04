@@ -1,4 +1,5 @@
-# Convert a BlendSwap car .blend into a light game body (.glb) + metadata json.
+# Convert a BlendSwap car .blend into a light game body (.gltf.json: glTF with the
+# buffer embedded, so any static host serves it) + measurements (.meta.json).
 # usage: python -I convert.py -- config.json
 import bpy, sys, json, re, math, bmesh
 from mathutils import Vector, Matrix
@@ -106,6 +107,16 @@ print('final tris', len(mesh.polygons))
 out = cfg['out']
 bpy.ops.export_scene.gltf(filepath=out + '.glb', export_format='GLB', use_selection=True, export_yup=True,
     export_texcoords=False, export_normals=True, export_apply=True, export_materials='EXPORT')
+# GLB -> single-file glTF JSON (base64 buffer)
+import struct, base64, os
+raw = open(out + '.glb', 'rb').read(); off = 12; gl = None; bin_ = b''
+while off < len(raw):
+    cl, ct = struct.unpack('<II', raw[off:off + 8]); d = raw[off + 8:off + 8 + cl]; off += 8 + cl
+    if ct == 0x4E4F534A: gl = json.loads(d)
+    elif ct == 0x004E4942: bin_ = d
+gl['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(bin_).decode()
+json.dump(gl, open(out + '.gltf.json', 'w'), separators=(',', ':'))
+os.remove(out + '.glb')
 # metadata in game frame (x right, y up, z forward)
 bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
 mn = [min(v[i] for v in bb) for i in range(3)]; mx = [max(v[i] for v in bb) for i in range(3)]
@@ -115,5 +126,5 @@ meta = {
   'track': sum(abs(w[0].x) for w in wheels) / 4 * s, 'tireW': sum(w[2] for w in wheels) / 4 * s,
   'length': (mx[1] - mn[1]), 'front': -mn[1], 'rear': -mx[1], 'width': mx[0] - mn[0], 'height': mx[2] - mn[2],
 }
-json.dump(meta, open(out + '.json', 'w'), indent=1)
+json.dump(meta, open(out + '.meta.json', 'w'), indent=1)
 print(json.dumps(meta))
