@@ -7,6 +7,8 @@ import { buildCar, animateCar, blobTexture } from './carModel.js';
 import { CARS, BRANDS, SLOT_IDS, RARITIES } from './data.js';
 import { aiStats, genItem, pick, rand } from './state.js';
 import { sfx, engineStart, engineSet, engineStop } from './audio.js';
+import { renderFrame, gfx } from './post.js';
+import { M } from './look.js';
 
 // nitro can only be (re)engaged once the tank is back above this level
 export const NITRO_MIN = 25;
@@ -127,12 +129,22 @@ export class Race {
       ai: { offset: rand(-4, 4), target: rand(-4, 4), timer: rand(1, 3), skill: rand(0.9, 1.05) },
       bumpCd: 0, wallCd: 0, slip: 0, prevLong: 0,
     };
-    // nitro flames at exhausts
+    // brake lights: own copy of the shared taillight material so only this car lights up
+    const tailShared = M.taillight();
+    mesh.traverse(o => {
+      if (o.material !== tailShared) return;
+      if (!car.tail) { car.tail = tailShared.clone(); car.tail.userData = {}; }
+      o.material = car.tail;
+    });
+    // nitro flames at exhausts: outer flame, white-hot core and a glow sprite (all HDR -> bloom)
     car.flames = mesh.userData.exhausts.map(p => {
-      const f = new THREE.Mesh(
-        new THREE.ConeGeometry(0.16, 1.1, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.55),
-        new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
-      );
+      const f = new THREE.Group();
+      const add = (geo, col, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.add(m); return m; };
+      f.userData.outer = add(new THREE.ConeGeometry(0.17, 1.3, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.65), new THREE.Color(0.4, 1.2, 3.0), 0.75);
+      f.userData.mid = add(new THREE.ConeGeometry(0.12, 0.9, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.45), new THREE.Color(1.2, 1.6, 3.2), 0.8);
+      add(new THREE.ConeGeometry(0.06, 0.45, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.22), new THREE.Color(4, 4, 4), 1);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTexture(), color: new THREE.Color(1.5, 2.2, 4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      glow.scale.setScalar(1.1); glow.position.z = -0.15; f.add(glow); f.userData.glow = glow;
       f.position.copy(p);
       f.visible = false;
       mesh.userData.chassis.add(f);
@@ -317,6 +329,7 @@ export class Race {
     }
     const racing = this.countdown <= 0.6;
     if (racing) this.raceTime += dt;
+    this.perfWatch(racing);
 
     const h = dt / SUBSTEPS;
     for (const c of this.cars) this.controlCar(c, dt, racing);
@@ -600,7 +613,19 @@ export class Race {
     }
     for (const f of c.flames) {
       f.visible = c.boost;
-      if (c.boost) { f.scale.set(1, 1, 0.7 + Math.random() * 0.7); f.material.color.setHSL(c.launchT > 0 ? 0.08 : 0.55, 1, 0.6); }
+      if (c.boost) {
+        const fl = 0.75 + Math.random() * 0.6, launch = c.launchT > 0;
+        f.scale.set(0.9 + Math.random() * 0.2, 0.9 + Math.random() * 0.2, fl);
+        f.userData.outer.material.color.setRGB(launch ? 3 : 0.4, launch ? 1.2 : 1.2, launch ? 0.3 : 3.0);
+        f.userData.mid.material.color.setRGB(launch ? 3.2 : 1.2, launch ? 2 : 1.6, launch ? 0.6 : 3.2);
+        f.userData.glow.material.color.setRGB(launch ? 3 : 1.5, launch ? 1.6 : 2.2, launch ? 0.5 : 4);
+        f.userData.glow.scale.setScalar(0.9 + Math.random() * 0.5);
+      }
+    }
+    if (c.tail) {
+      const braking = c.brake || (c.speed > 3 && c.speed - c.prevLong < -14 * dt);
+      const tgt = braking ? 7 : 2.2;
+      c.tail.emissiveIntensity += (tgt - c.tail.emissiveIntensity) * Math.min(1, dt * 18);
     }
 
     // suspension: body rolls with lateral load and pitches with acceleration (damped springs)
@@ -695,10 +720,12 @@ export class Race {
   updateCamera(dt, snap = false) {
     const c = this.player;
     const fwdX = Math.sin(c.heading), fwdZ = Math.cos(c.heading);
-    const desired = new THREE.Vector3(c.x - fwdX * 8.5, 3.6, c.z - fwdZ * 8.5);
+    // low, tight chase cam that pulls back a little with speed (and more on nitro)
+    const sp = clamp(Math.max(0, c.speed) / 60, 0, 1), back = 7.0 + sp * 0.8 + (c.boost ? 0.6 : 0);
+    const desired = new THREE.Vector3(c.x - fwdX * back, 2.75 + sp * 0.15, c.z - fwdZ * back);
     if (snap) this.camera.position.copy(desired);
     else this.camera.position.lerp(desired, Math.min(1, dt * 6));
-    const look = new THREE.Vector3(c.x + fwdX * 5, 1.2, c.z + fwdZ * 5);
+    const look = new THREE.Vector3(c.x + fwdX * 6, 1.05, c.z + fwdZ * 6);
     if (this.shake > 0) {
       this.shake -= dt;
       look.x += (Math.random() - 0.5) * this.shake; look.y += (Math.random() - 0.5) * this.shake;
@@ -762,8 +789,30 @@ export class Race {
     x.fillStyle = '#20242c'; x.beginPath(); x.arc(c, c, 14, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#ff6a13'; x.lineWidth = 3; x.stroke();
   }
 
+  /** if the phone can't keep up, step graphics quality down once per few seconds */
+  perfWatch(racing) {
+    const now = performance.now();
+    if (!racing || Race.autopilot || !this._pf) { this._pf = { t0: now, last: now, n: 0, sum: 0 }; return; }
+    const f = this._pf, ft = (now - f.last) / 1000; f.last = now;
+    if (now - f.t0 < 1500 || ft > 0.5) return; // skip warm-up and tab switches
+    f.n++; f.sum += ft;
+    if (f.n >= 90) {
+      if (f.sum / f.n > 1 / 28 && gfx.quality !== 'low') {
+        gfx.set(gfx.quality === 'high' ? 'medium' : 'low');
+        this.toast('⚙️ הגרפיקה הותאמה לביצועים');
+      }
+      this._pf = { t0: now, last: now, n: 0, sum: 0 };
+    }
+  }
+
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() {
+    const p = this.player;
+    // speed blur grows with speed and kicks in hard on nitro
+    const sp = Math.max(0, p.speed) / Math.max(30, p.d.top);
+    this.blurT = (this.blurT || 0) + (((p.boost ? 0.6 : 0) + Math.max(0, sp - 0.75) * 1.0) - (this.blurT || 0)) * 0.08;
+    renderFrame(this.renderer, this.scene, this.camera, { speedBlur: this.blurT, bloom: this.track.themeId === 'neon' ? 0.85 : 0.5, threshold: this.track.themeId === 'neon' ? 1.2 : 1.7, vignette: 0.38, exposure: 1.0 });
+  }
 
   dispose() {
     engineStop();

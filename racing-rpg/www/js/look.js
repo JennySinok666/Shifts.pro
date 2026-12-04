@@ -26,9 +26,9 @@ export const M = {
   well: () => shared('well', () => new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 1, side: THREE.DoubleSide })),
   fabric: () => shared('fabric', () => new THREE.MeshStandardMaterial({ color: 0x1d1e22, roughness: 0.95 })),
   carbon: () => shared('carbon', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: carbonTex(), roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 })),
-  headlight: () => shared('head', () => new THREE.MeshPhysicalMaterial({ color: 0xf4f6ff, emissive: 0xfff2d6, emissiveIntensity: 1.2, roughness: 0.05, metalness: 0.4, clearcoat: 1 })),
-  taillight: () => shared('tail', () => new THREE.MeshPhysicalMaterial({ color: 0x5a0008, emissive: 0xff1428, emissiveIntensity: 1.1, roughness: 0.1, clearcoat: 1 })),
-  indicator: () => shared('ind', () => new THREE.MeshPhysicalMaterial({ color: 0x8a4a00, emissive: 0xff8a00, emissiveIntensity: 0.4, roughness: 0.1, clearcoat: 1 })),
+  headlight: () => shared('head', () => new THREE.MeshPhysicalMaterial({ color: 0xf4f6ff, emissive: 0xfff2d6, emissiveIntensity: 3.2, roughness: 0.05, metalness: 0.4, clearcoat: 1 })),
+  taillight: () => shared('tail', () => new THREE.MeshPhysicalMaterial({ color: 0x5a0008, emissive: 0xff1428, emissiveIntensity: 2.2, roughness: 0.1, clearcoat: 1 })),
+  indicator: () => shared('ind', () => new THREE.MeshPhysicalMaterial({ color: 0x8a4a00, emissive: 0xff8a00, emissiveIntensity: 1.2, roughness: 0.1, clearcoat: 1 })),
   grille: () => shared('grille', () => new THREE.MeshStandardMaterial({ color: 0xffffff, map: grilleTex(), roughness: 0.5, metalness: 0.3 })),
   plate: () => shared('plate', () => new THREE.MeshStandardMaterial({ color: 0xffffff, map: plateTex(), roughness: 0.45, metalness: 0.1 })),
 };
@@ -113,6 +113,68 @@ export function skyTexture(top, bottom) {
     g.addColorStop(0, top); g.addColorStop(1, bottom);
     x.fillStyle = g; x.fillRect(0, 0, w, h);
   }, { repeat: false });
+}
+
+// ---------- procedural sky dome: gradient, HDR sun with glow, drifting fbm clouds, stars ----------
+const SKY_VERT = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
+const SKY_FRAG = `
+uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; uniform vec3 sunCol;
+uniform float sunSize; uniform float clouds; uniform vec3 cloudCol; uniform float stars; uniform float time;
+varying vec3 vDir;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*n(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir);
+  float y = d.y;
+  vec3 col = y > 0.0 ? mix(horizon, top, 1.0 - exp(-clamp(y, 0.0, 1.0) * 7.0)) : mix(horizon, ground, clamp(-y * 6.0, 0.0, 1.0));
+  float sd = max(dot(d, normalize(sunDir)), 0.0);
+  // atmospheric glow around the sun, warmer near the horizon
+  col += sunCol * (pow(sd, 8.0) * 0.25 + pow(sd, 64.0) * 0.6) * (1.0 - 0.5 * clamp(y, 0.0, 1.0));
+  if (y > 0.0) {
+    if (stars > 0.0) { vec2 sp = d.xz / (y + 0.15) * 160.0; float st = step(0.997, h(floor(sp))); col += vec3(st * stars * (0.5 + 0.5 * sin(time * 2.0 + h(floor(sp)) * 40.0))); }
+    // clouds projected onto a flat layer above the track
+    vec2 cp = d.xz / (y + 0.12) * 1.1 + vec2(time * 0.006, time * 0.002);
+    float c = fbm(cp);
+    float cov = smoothstep(0.62 - clouds * 0.32, 0.9, c) * smoothstep(0.0, 0.05, y);
+    float lit = 0.75 + 0.6 * pow(sd, 3.0) + 0.25 * fbm(cp * 2.0 + 3.0);
+    col = mix(col, cloudCol * lit, cov * 0.92);
+  }
+  // sun disk drawn on top (HDR -> bloom)
+  col += sunCol * smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.7, sd) * 8.0;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** settings: { top, horizon, ground, sunDir, sunCol, sunSize, clouds 0..1, cloudCol, stars 0..1 } */
+export function skyMaterial(o) {
+  return new THREE.ShaderMaterial({
+    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: true,
+    uniforms: {
+      top: { value: new THREE.Color(o.top) }, horizon: { value: new THREE.Color(o.horizon) }, ground: { value: new THREE.Color(o.ground) },
+      sunDir: { value: o.sunDir.clone().normalize() }, sunCol: { value: new THREE.Color(o.sunCol || '#fff2dc') },
+      sunSize: { value: o.sunSize ?? 0.0012 }, clouds: { value: o.clouds ?? 0.5 }, cloudCol: { value: new THREE.Color(o.cloudCol || '#ffffff') },
+      stars: { value: o.stars || 0 }, time: { value: 0 },
+    },
+  });
+}
+/** big sphere that always stays centred on the camera */
+export function skyDome(o) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMaterial(o));
+  m.frustumCulled = false; m.renderOrder = -10;
+  m.onBeforeRender = (r, sc, cam) => { m.position.copy(cam.position); m.updateMatrixWorld(); };
+  return m;
+}
+/** reflections that show the same sky (clouds, sun) the player sees */
+export function skyDomeEnv(renderer, o) {
+  const scene = new THREE.Scene();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), skyMaterial({ ...o, sunSize: Math.max(0.004, (o.sunSize ?? 0.0012) * 3) }));
+  m.material.uniforms.sunCol.value.multiplyScalar(o.envSun ?? 1);
+  m.material.uniforms.sunSize.value = 0.01; // soft, broad highlight instead of a pin-point glare
+  scene.add(m);
+  return bake(renderer, scene);
 }
 
 // ---------- environment maps (for reflections) ----------

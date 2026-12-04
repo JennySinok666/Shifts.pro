@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { Garage } from './garage.js';
 import { setupRenderer } from './look.js';
+import { Post, gfx } from './post.js';
 import { Race } from './race.js';
 import * as S from './state.js';
 import { CAR_BY_ID, SLOT_IDS } from './data.js';
@@ -11,11 +12,14 @@ import { initUI, showSelect, showHub, showResults, clearUI, toast } from './ui.j
 
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 setupRenderer(renderer);
+gfx.renderer = renderer;
+gfx.post = new Post(renderer);
+gfx.apply();
 
 const garage = new Garage(renderer);
 garage.active = true;
+gfx.onChange = () => resize();
 let race = null;
 // test helpers: ?autopilot=1 drives the player car, ?fast=N runs N sim steps per frame
 const params = new URLSearchParams(location.search);

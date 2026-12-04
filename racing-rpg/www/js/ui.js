@@ -10,6 +10,7 @@ import { LIVERIES } from './bodies.js';
 import * as S from './state.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './audio.js';
 import { fmtTime } from './race.js';
+import { gfx, QUALITIES } from './post.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const ui = () => $('#ui');
@@ -101,6 +102,7 @@ export function showHub(openPanel = panel) {
       </div>
       <div class="coins">🪙 ${st.coins.toLocaleString()}</div>
       <div class="power">💪 ${Math.round(power)}</div>
+      <button class="icon-btn gfx-btn" data-gfx title="איכות גרפיקה">⚙️<small>${QUALITIES[gfx.quality]}</small></button>
       <button class="icon-btn" data-mute>${isMuted() ? '🔇' : '🔊'}</button>
     </div>
     ${panel ? `<div class="panel" data-panel>${renderPanel(panel)}</div>` : `
@@ -136,6 +138,7 @@ function bindHub() {
     const id = b.dataset.nav;
     showHub(panel === id && b.classList.contains('nav-btn') ? null : id);
   });
+  const gq = $('[data-gfx]'); if (gq) gq.onclick = () => { const ks = Object.keys(QUALITIES); gfx.set(ks[(ks.indexOf(gfx.quality) + 1) % ks.length]); sfx('click'); showHub(); };
   const m = $('[data-mute]'); if (m) m.onclick = () => { setMuted(!isMuted()); showHub(); };
   const p = $('[data-panel]');
   if (p) bindPanel(p);

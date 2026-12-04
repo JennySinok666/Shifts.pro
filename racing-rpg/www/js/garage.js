@@ -3,6 +3,7 @@
 // ============================================================
 import * as THREE from '../vendor/three.min.js';
 import { buildCar, animateCar, disposeObject } from './carModel.js';
+import { renderFrame } from './post.js';
 import { studioEnv, canvasTex, noise } from './look.js';
 
 export class Garage {
@@ -130,5 +131,5 @@ export class Garage {
     this.table.rotation.y = this.turn;
   }
 
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { renderFrame(this.renderer, this.scene, this.camera, { speedBlur: 0, bloom: 0.35, threshold: 3.2, vignette: 0.45, exposure: 1.0 }); }
 }
