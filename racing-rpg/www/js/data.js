@@ -35,17 +35,19 @@ export const SLOT_BY_ID = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
 // Part names per slot (per brand style index)
 export const PART_NAMES = {
-  wheels:  ['Blade Rims', 'Drift Spokes', 'Volt Discs', 'Gold Lattice', 'Mud Crushers'],
-  spoiler: ['GT Wing', 'Ducktail', 'Twin Deck', 'Swan Neck', 'Roof Fin'],
-  bumper:  ['Aero Splitter', 'Canard Lip', 'Shock Plate', 'Chrome Grin', 'Bull Bar'],
-  turbo:   ['Ram Scoop', 'Twin Snorkel', 'Spark Blower', 'Golden Intake', 'Big Blower'],
-  nitro:   ['Red Line Tanks', 'Ice Bottles', 'Thunder Cells', 'Lucky Flasks', 'Barrel Kit'],
-  exhaust: ['Quad Pipes', 'Side Burners', 'Lightning Tips', 'Gilded Duals', 'Stack Pipes'],
+  wheels:  ['Blade Rims', 'Drift Spokes', 'Volt Discs', 'Gold Lattice', 'Mud Crushers', 'Turbine Discs', 'Champion Forged'],
+  spoiler: ['GT Wing', 'Ducktail', 'Twin Deck', 'Swan Neck', 'Roof Fin', 'Phantom Blade', 'Victory Wing'],
+  bumper:  ['Aero Splitter', 'Canard Lip', 'Shock Plate', 'Chrome Grin', 'Bull Bar', 'Shadow Splitter', 'Podium Lip'],
+  turbo:   ['Ram Scoop', 'Twin Snorkel', 'Spark Blower', 'Golden Intake', 'Big Blower', 'Twin Vortex', 'Trophy Scoop'],
+  nitro:   ['Red Line Tanks', 'Ice Bottles', 'Thunder Cells', 'Lucky Flasks', 'Barrel Kit', 'Plasma Cells', 'Gold Rush Tanks'],
+  exhaust: ['Quad Pipes', 'Side Burners', 'Lightning Tips', 'Gilded Duals', 'Stack Pipes', 'Hex Burners', 'Laurel Tips'],
 };
 export const RARITY_SUFFIX = { common: '', uncommon: '', rare: 'Pro', epic: 'X', legendary: 'Ultimate' };
 
 // ---------- Brands (= sets) ----------
 // Set bonuses activate at 2 / 3 / 5 equipped pieces of the same brand.
+// `source`: where the brand's parts can be found — 'all' (shop, crates, races),
+// 'crate' (crates only) or 'race' (race rewards only).
 // `fx` keys are special effects read by the race engine.
 export const SET_THRESHOLDS = [2, 3, 5];
 export const BRANDS = [
@@ -94,45 +96,111 @@ export const BRANDS = [
       { fx: { slipstream: 1 }, text: 'סליפסטרים: בוסט מאחורי יריבים' },
     ],
   },
+  {
+    id: 'phantom', name: 'Phantom Labs', style: 5, color: '#a259ff', accent: '#22f0ff', source: 'crate',
+    he: 'רק בתיבות — ניטרו ניסיוני',
+    bonuses: [
+      { stats: { nitro: 7, handling: 5 }, text: '+7 ניטרו, +5 שליטה' },
+      { fx: { nitroPowerPct: 20 }, text: '+20% עוצמת ניטרו' },
+      { fx: { nitroMin: 15, nitroRegen: 1 }, text: 'ניטרו מתמלא לבד ונדלק מחדש כבר ב-10%' },
+    ],
+  },
+  {
+    id: 'apex', name: 'Apex Champions', style: 6, look: 0, color: '#f5f2ea', accent: '#d8a83a', source: 'race',
+    he: 'רק בזכייה במירוצים — ציוד אלופים',
+    bonuses: [
+      { stats: { speed: 6, accel: 6 }, text: '+6 מהירות, +6 תאוצה' },
+      { fx: { topSpeedPct: 5, xpPct: 15 }, text: '+5% מהירות מרבית, +15% XP' },
+      { fx: { launch: 1, slipstream: 1, coinPct: 20 }, text: 'זינוק טורבו, סליפסטרים ו-20%+ מטבעות' },
+    ],
+  },
 ];
+BRANDS.forEach(b => { b.source = b.source || 'all'; });
 export const BRAND_BY_ID = Object.fromEntries(BRANDS.map(b => [b.id, b]));
 
 // ---------- Cars (modeled after real cars; names kept generic — see README) ----------
+// starter: choosable at the start. unlock: player level that opens the car in the dealership.
 export const CARS = [
+  // ---- starters ----
   {
-    id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 0, starter: true,
+    id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 2500, starter: true, unlock: 1, cls: 'D',
     he: 'אגדת הטיונינג היפנית — ניטרו חזק ומהירות מרבית גבוהה',
-    base: { speed: 44, accel: 38, handling: 34, nitro: 42, luck: 10 }, mass: 1.5, defaultPaint: '#ff6a13',
+    base: { speed: 44, accel: 38, handling: 34, nitro: 42, luck: 10 }, mass: 1.5, defaultPaint: '#ff6a13', livery: 'none',
   },
   {
-    id: 'r34', name: 'R34 Kaze', real: 'Nissan Skyline GT-R R34', body: 'r34', price: 0, starter: true,
+    id: 'r34', name: 'R34 Kaze', real: 'Nissan Skyline GT-R R34', body: 'r34', price: 2500, starter: true, unlock: 1, cls: 'D',
     he: 'הנעה כפולה — השליטה והאחיזה הטובות ביותר',
-    base: { speed: 38, accel: 42, handling: 46, nitro: 32, luck: 10 }, mass: 1.56, defaultPaint: '#1f56c4',
+    base: { speed: 38, accel: 42, handling: 46, nitro: 32, luck: 10 }, mass: 1.56, defaultPaint: '#1f56c4', livery: 'none',
   },
   {
-    id: 'stallion', name: 'Stallion GT', real: 'Ford Mustang GT', body: 'stallion', price: 0, starter: true,
+    id: 'stallion', name: 'Stallion GT', real: 'Ford Mustang GT', body: 'stallion', price: 2500, starter: true, unlock: 1, cls: 'D',
     he: 'מאסל-קאר אמריקאי V8 — מהיר בישורות, כבד בפניות',
-    base: { speed: 47, accel: 40, handling: 28, nitro: 34, luck: 8 }, mass: 1.7, defaultPaint: '#c8102e',
+    base: { speed: 47, accel: 40, handling: 28, nitro: 34, luck: 8 }, mass: 1.7, defaultPaint: '#c8102e', livery: 'twin',
+  },
+  // ---- dealership (unlock by level, then buy) ----
+  {
+    id: 'hatch', name: 'Volta GTi', real: 'Volkswagen Golf GTI', body: 'hatch', price: 1800, unlock: 2, cls: 'D',
+    he: 'הוט-האץ\' קליל — תאוצה ושליטה מעולות, מהירות מרבית צנועה',
+    base: { speed: 34, accel: 46, handling: 44, nitro: 32, luck: 14 }, mass: 1.35, defaultPaint: '#e8e8e6', livery: 'none',
   },
   {
-    id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Rubicon', body: 'trail', price: 0, starter: true,
+    id: 'roadster', name: 'Kaze Roadster', real: 'Mazda MX-5 (ND)', body: 'roadster', price: 2200, unlock: 3, cls: 'D',
+    he: 'קבריולט קל משקל — השליטה הטובה ביותר בקטגוריה',
+    base: { speed: 36, accel: 40, handling: 52, nitro: 30, luck: 16 }, mass: 1.08, defaultPaint: '#b5121b', livery: 'none',
+  },
+  {
+    id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Rubicon', body: 'trail', price: 3000, unlock: 4, cls: 'C',
     he: 'שטח 4x4 — לא מאט מחוץ לכביש, כבד ודוחף יריבים, ויותר מזל',
-    base: { speed: 30, accel: 36, handling: 30, nitro: 30, luck: 22 }, mass: 2.0, defaultPaint: '#3b5a2a', fx: { offroadResist: 65 },
+    base: { speed: 34, accel: 38, handling: 32, nitro: 32, luck: 24 }, mass: 2.0, defaultPaint: '#3b5a2a', fx: { offroadResist: 65 }, livery: 'none',
   },
   {
-    id: 'c8', name: 'Vortex C8', real: 'Chevrolet Corvette C8', body: 'c8', price: 6000, starter: false,
-    he: 'סופר-קאר מנוע אמצעי — הכי מהיר במשחק',
-    base: { speed: 52, accel: 46, handling: 42, nitro: 32, luck: 6 }, mass: 1.53, defaultPaint: '#f2b705',
+    id: 'rally', name: 'Pleiad STI', real: 'Subaru WRX STI', body: 'rally', price: 3600, unlock: 5, cls: 'C',
+    he: 'סדאן ראלי טורבו עם הנעה כפולה — אחיזה גם בשטח',
+    base: { speed: 43, accel: 47, handling: 45, nitro: 38, luck: 12 }, mass: 1.5, defaultPaint: '#1b3f9b', fx: { offroadResist: 30 }, livery: 'none',
+  },
+  {
+    id: 'm3', name: 'Bavaria M3', real: 'BMW M3 (E46)', body: 'm3', price: 4200, unlock: 6, cls: 'C',
+    he: 'קופה גרמנית מאוזנת עם מנוע שש בשורה',
+    base: { speed: 46, accel: 44, handling: 47, nitro: 36, luck: 10 }, mass: 1.55, defaultPaint: '#2c3e5c', livery: 'none',
+  },
+  {
+    id: 'muscle', name: 'Hellcat RT', real: 'Dodge Challenger SRT', body: 'muscle', price: 5200, unlock: 8, cls: 'B',
+    he: 'מאסל-קאר כבד עם סופרצ\'ארג\'ר — מפלצת ישורות',
+    base: { speed: 55, accel: 47, handling: 30, nitro: 44, luck: 8 }, mass: 1.95, defaultPaint: '#ff5a00', livery: 'wide',
+  },
+  {
+    id: 'raptor', name: 'Ranger Raptor', real: 'Ford F-150 Raptor', body: 'raptor', price: 5600, unlock: 9, cls: 'B',
+    he: 'טנדר מדבר ענק — דוהר בשטח ודוחף כל מה שבדרך',
+    base: { speed: 46, accel: 44, handling: 32, nitro: 40, luck: 22 }, mass: 2.5, defaultPaint: '#d9dbdc', fx: { offroadResist: 80 }, livery: 'side',
+  },
+  {
+    id: 'p911', name: 'Neun 911', real: 'Porsche 911 (992)', body: 'p911', price: 7200, unlock: 11, cls: 'B',
+    he: 'מנוע אחורי, אחיזה מושלמת ובלמים מדויקים',
+    base: { speed: 53, accel: 52, handling: 54, nitro: 38, luck: 10 }, mass: 1.5, defaultPaint: '#9ea6ad', livery: 'none',
+  },
+  {
+    id: 'c8', name: 'Vortex C8', real: 'Chevrolet Corvette C8', body: 'c8', price: 8800, unlock: 13, cls: 'A',
+    he: 'סופר-קאר מנוע אמצעי — מהיר וחד',
+    base: { speed: 58, accel: 54, handling: 48, nitro: 40, luck: 8 }, mass: 1.53, defaultPaint: '#f2b705', livery: 'none',
+  },
+  {
+    id: 'r35', name: 'Godzilla R', real: 'Nissan GT-R (R35)', body: 'r35', price: 10500, unlock: 15, cls: 'A',
+    he: 'מפלצת טכנולוגית — תאוצה מטורפת והנעה כפולה',
+    base: { speed: 58, accel: 62, handling: 52, nitro: 42, luck: 8 }, mass: 1.75, defaultPaint: '#5e6266', livery: 'none',
+  },
+  {
+    id: 'toro', name: 'Toro V10', real: 'Lamborghini Huracán', body: 'toro', price: 14000, unlock: 18, cls: 'S',
+    he: 'סופר-קאר V10 איטלקי — המהיר ביותר במשחק',
+    base: { speed: 66, accel: 60, handling: 52, nitro: 46, luck: 6 }, mass: 1.42, defaultPaint: '#7cc21b', livery: 'none',
   },
 ];
-export const CAR_PRICE = 2500; // price of any non-owned starter car in the garage
 export const CAR_BY_ID = Object.fromEntries(CARS.map(c => [c.id, c]));
 export const PAINTS = ['#ff4d6d', '#3d7bff', '#ffb020', '#2fd27a', '#b86bff', '#f5f5f5', '#2b2d42', '#ff7ae0'];
 
 // ---------- Tracks / events ----------
 export const THEMES = {
   meadow: { he: 'אחו',        sky: ['#4f8fd6', '#d3e5f2'], ground: '#4d7a2e', fog: '#c4d8e6' },
-  desert: { he: 'מדבר',       sky: ['#5d95cf', '#f0dcc0'], ground: '#c9a46c', fog: '#ead8bc' },
+  desert: { he: 'קניון בשקיעה', sky: ['#3f5f9a', '#f7a85e'], ground: '#c9a46c', fog: '#efc49a' },
   snow:   { he: 'שלג',        sky: ['#7a97c0', '#e4eaf2'], ground: '#e6ebf2', fog: '#dde4ee' },
   neon:   { he: 'ניאון לילי', sky: ['#04050c', '#1a1c38'], ground: '#16171d', fog: '#11121f' },
 };
@@ -178,11 +246,16 @@ export const SKILLS = [
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
 // ---------- Shop crates ----------
+// phantom: chance that the part is from the crate-only Phantom Labs brand
 export const CRATES = [
-  { id: 'basic',     he: 'ארגז בסיסי',  price: 150,  minRarity: 0, legendaryBoost: 0,  color: '#9aa4ae' },
-  { id: 'premium',   he: 'ארגז פרימיום', price: 600,  minRarity: 2, legendaryBoost: 0,  color: '#3fa2ff' },
-  { id: 'legendary', he: 'תיבת אגדות',  price: 2500, minRarity: 3, legendaryBoost: 12, color: '#ff9a1f' },
+  { id: 'basic',     he: 'ארגז בסיסי',   price: 150,  minRarity: 0, legendaryBoost: 0,  phantom: 0.08, color: '#9aa4ae' },
+  { id: 'premium',   he: 'ארגז פרימיום',  price: 600,  minRarity: 2, legendaryBoost: 0,  phantom: 0.2,  color: '#3fa2ff' },
+  { id: 'phantom',   he: 'תיבת פנטום',    price: 1400, minRarity: 2, legendaryBoost: 4,  phantom: 1,    color: '#a259ff' },
+  { id: 'legendary', he: 'תיבת אגדות',   price: 2500, minRarity: 3, legendaryBoost: 12, phantom: 0.25, color: '#ff9a1f' },
 ];
+// the parts shop sells specific items, but only up to this rarity (epic/legendary: crates & races only)
+export const SHOP_MAX_RARITY = 2;
+export const SHOP_SIZE = 6;
 
 export const xpToNext = lvl => Math.round(100 * Math.pow(lvl, 1.5));
 export const MAX_LEVEL = 50;

@@ -57,21 +57,23 @@ export class Race {
 
     // --- player ---
     const pc = this.makeCar({
-      name: 'אתה', isPlayer: true, body: player.body, mass: player.mass, paint: player.paint, items: player.items,
+      name: 'אתה', isPlayer: true, body: player.body, mass: player.mass, paint: player.paint, items: player.items, livery: player.livery,
       stats: player.stats, fx: player.fx,
     });
     // --- AI ---
     const names = [...AI_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < event.opponents; i++) {
-      const car = pick(CARS);
+      // opponents drive cars that fit the event tier
+      const car = pick(CARS.filter(c => (c.starter ? 1 : c.unlock) <= Math.max(3, event.level + 2)));
       const items = {};
       // AI cars show some random gear too
       for (const s of SLOT_IDS) if (Math.random() < 0.3 + event.level * 0.04) {
         const rIdx = Math.min(4, Math.floor(Math.random() * (1 + event.level / 4)));
-        items[s] = genItem(event.level, RARITIES[rIdx].id, s, pick(BRANDS).id);
+        items[s] = genItem(event.level, RARITIES[rIdx].id, s, pick(BRANDS.filter(b => b.source === 'all')).id);
       }
       this.makeCar({
         name: names[i], isPlayer: false, body: car.body, mass: car.mass, paint: pick(AI_PAINTS), items,
+        livery: Math.random() < 0.6 ? { type: pick(['twin', 'wide', 'side', 'race', 'race', 'tone']), num: 2 + Math.floor(Math.random() * 97) } : null,
         stats: aiStats(event, car.base), fx: {},
       });
     }
@@ -107,7 +109,7 @@ export class Race {
   }
 
   makeCar(o) {
-    const mesh = buildCar(o.body, o.paint, o.items);
+    const mesh = buildCar(o.body, o.paint, o.items, o.livery);
     this.scene.add(mesh);
     const d = derive(o.stats, o.fx);
     const def = mesh.userData.def;
@@ -236,8 +238,8 @@ export class Race {
       <canvas class="minimap" width="150" height="150"></canvas>
       <div class="countdown" data-cd></div>
       <div class="toast-race" data-toast></div>
-      <div class="hud-speed"><span data-speed>0</span><small>קמ"ש</small>
-        <div class="nitro-bar"><div data-nitro></div><i class="nitro-min" style="left:${NITRO_MIN}%"></i></div>
+      <div class="hud-speed"><canvas class="gauge" width="300" height="300"></canvas><span data-speed>0</span><small>קמ"ש</small>
+        <div class="nitro-bar"><div data-nitro></div><i class="nitro-min" style="left:${this.nitroMin(this.player)}%"></i></div>
       </div>
       <div class="touch-left">
         <button class="tbtn" data-k="left">◀</button>
@@ -363,7 +365,7 @@ export class Race {
         c.nitroOn = false;
         if (c.nitro <= 0) c.needRelease = true;
       }
-    } else if (wantNitro && c.nitro >= NITRO_MIN && !c.needRelease) c.nitroOn = true;
+    } else if (wantNitro && c.nitro >= this.nitroMin(c) && !c.needRelease) c.nitroOn = true;
     if (!wantNitro) c.needRelease = false;
     if (c.nitroOn) c.nitro = Math.max(0, c.nitro - d.nitroDrain * dt);
     if (c.launchT > 0) c.launchT -= dt;
@@ -406,6 +408,8 @@ export class Race {
     const drifting = Math.abs(c.steer) > 0.7 && c.speed > d.top * 0.55 && !c.offroad;
     c.drift += ((drifting ? 1 : 0) - c.drift) * Math.min(1, dt * 4);
   }
+
+  nitroMin(c) { return Math.max(5, NITRO_MIN - (c.d.fx.nitroMin || 0)); }
 
   /** physics substep: velocity-vector car with lateral grip and free yaw from impacts */
   integrate(c, dt, racing) {
@@ -715,12 +719,47 @@ export class Race {
     });
     this.el.pos.textContent = sorted.indexOf(p) + 1;
     this.el.lap.textContent = Math.min(this.event.laps, Math.max(1, p.lap));
-    this.el.speed.textContent = Math.round(Math.max(0, p.speed) * 3.6);
+    const kmh = Math.round(Math.max(0, p.speed) * 3.6);
+    this.el.speed.textContent = kmh;
+    this.drawGauge(kmh, p);
     this.el.nitro.style.width = p.nitro + '%';
     this.el.nitro.parentElement.classList.toggle('on', p.nitroOn);
-    this.el.nitro.parentElement.classList.toggle('low', !p.nitroOn && (p.nitro < NITRO_MIN || p.needRelease));
+    this.el.nitro.parentElement.classList.toggle('low', !p.nitroOn && (p.nitro < this.nitroMin(p) || p.needRelease));
     this.el.time.textContent = fmtTime(this.raceTime);
     this.drawMinimap();
+  }
+
+  /** analog speedometer: 0..320 km/h over 240 degrees, red line, nitro arc */
+  drawGauge(kmh, p) {
+    const cv = this.gaugeCv || (this.gaugeCv = this.hud.querySelector('.gauge'));
+    const x = cv.getContext('2d'), S = 300, c = S / 2, R = 132;
+    const max = 320, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+    const ang = v => a0 + (a1 - a0) * Math.min(1, v / max);
+    x.clearRect(0, 0, S, S);
+    const g = x.createRadialGradient(c, c, 20, c, c, R + 10);
+    g.addColorStop(0, 'rgba(30,34,44,0.92)'); g.addColorStop(1, 'rgba(8,10,14,0.92)');
+    x.fillStyle = g; x.beginPath(); x.arc(c, c, R + 10, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 4; x.strokeStyle = '#c9ced6'; x.stroke();
+    // red zone
+    x.lineWidth = 10; x.strokeStyle = '#e0242c'; x.beginPath(); x.arc(c, c, R - 8, ang(260), a1); x.stroke();
+    // nitro arc (inner)
+    x.lineWidth = 7; x.strokeStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.arc(c, c, R - 34, a0, a1); x.stroke();
+    x.strokeStyle = p.nitroOn ? '#ffb020' : p.nitro >= this.nitroMin(p) ? '#40d8ff' : '#777';
+    x.beginPath(); x.arc(c, c, R - 34, a0, a0 + (a1 - a0) * p.nitro / 100); x.stroke();
+    // ticks + numbers
+    x.fillStyle = '#fff'; x.font = 'bold 19px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let v = 0; v <= max; v += 10) {
+      const a = ang(v), big = v % 40 === 0;
+      x.strokeStyle = v >= 260 ? '#ff5a5a' : '#fff'; x.lineWidth = big ? 4 : 2;
+      x.beginPath(); x.moveTo(c + Math.cos(a) * (R - (big ? 22 : 14)), c + Math.sin(a) * (R - (big ? 22 : 14))); x.lineTo(c + Math.cos(a) * (R - 2), c + Math.sin(a) * (R - 2)); x.stroke();
+      if (big) x.fillText(v, c + Math.cos(a) * (R - 48), c + Math.sin(a) * (R - 48));
+    }
+    // needle
+    this.needle = (this.needle ?? 0) + (kmh - (this.needle ?? 0)) * 0.3;
+    const a = ang(this.needle);
+    x.strokeStyle = '#ff6a13'; x.lineWidth = 6; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(c - Math.cos(a) * 16, c - Math.sin(a) * 16); x.lineTo(c + Math.cos(a) * (R - 18), c + Math.sin(a) * (R - 18)); x.stroke();
+    x.fillStyle = '#20242c'; x.beginPath(); x.arc(c, c, 14, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#ff6a13'; x.lineWidth = 3; x.stroke();
   }
 
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }

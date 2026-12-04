@@ -3,7 +3,7 @@
 // ============================================================
 import {
   STAT_KEYS, RARITIES, RARITY_INDEX, SLOTS, SLOT_IDS, SLOT_BY_ID, PART_NAMES, RARITY_SUFFIX,
-  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, CAR_PRICE, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
+  BRANDS, BRAND_BY_ID, SET_THRESHOLDS, CAR_BY_ID, SHOP_MAX_RARITY, SHOP_SIZE, SKILLS, SKILL_BY_ID, xpToNext, MAX_LEVEL,
 } from './data.js';
 
 const SAVE_KEY = 'gearsaga.save.v1';
@@ -25,6 +25,10 @@ export function newGame(carId) {
     carId,
     ownedCars: [carId],
     paints: {},
+    liveries: {},
+    livery: car.livery || 'none',
+    raceNum: 2 + Math.floor(Math.random() * 97),
+    shop: null,
     paint: car.defaultPaint,
     level: 1, xp: 0, coins: 200, skillPoints: 1,
     skills: {},
@@ -56,6 +60,9 @@ export function load() {
     state.ownedCars = (state.ownedCars || [state.carId]).map(c => old[c] || c).filter(c => CAR_BY_ID[c]);
     if (!state.ownedCars.includes(state.carId)) state.ownedCars.push(state.carId);
     state.paints = state.paints || {};
+    state.liveries = state.liveries || {};
+    if (!state.livery) state.livery = CAR_BY_ID[state.carId].livery || 'none';
+    if (!state.raceNum) state.raceNum = 2 + Math.floor(Math.random() * 97);
     return state;
   } catch { return null; }
 }
@@ -80,10 +87,14 @@ export function rollRarity(luck = 0, minRarity = 0, legendaryBoost = 0) {
   return RARITIES[minRarity].id;
 }
 
-export function genItem(level, rarityId, slotId, brandId) {
+// brands that can drop from a given source ('shop' | 'crate' | 'race')
+export const brandPool = src => BRANDS.filter(b => b.source === 'all' || b.source === src);
+export const commonBrands = () => BRANDS.filter(b => b.source === 'all');
+
+export function genItem(level, rarityId, slotId, brandId, source = 'race') {
   const rarity = RARITIES[RARITY_INDEX[rarityId]];
   const slot = slotId ? SLOT_BY_ID[slotId] : pick(SLOTS);
-  const brand = brandId ? BRAND_BY_ID[brandId] : pick(BRANDS);
+  const brand = brandId ? BRAND_BY_ID[brandId] : pick(commonBrands()); // exclusive brands are always chosen explicitly
   const stats = {};
   for (const k of slot.primary) {
     stats[k] = Math.max(1, Math.round((4 + level * 1.3) * rarity.mult * rand(0.85, 1.15)));
@@ -98,8 +109,8 @@ export function genItem(level, rarityId, slotId, brandId) {
   const suffix = RARITY_SUFFIX[rarity.id];
   const item = {
     id: state ? 'i' + (state.nextId++) : 'i' + Math.floor(Math.random() * 1e9),
-    slot: slot.id, brand: brand.id, rarity: rarity.id, level,
-    name: `${brand.name.split(' ')[0]} ${base}${suffix ? ' ' + suffix : ''}`,
+    slot: slot.id, brand: brand.id, rarity: rarity.id, level, src: source,
+    name: `${base.startsWith(brand.name.split(' ')[0]) ? '' : brand.name.split(' ')[0] + ' '}${base}${suffix ? ' ' + suffix : ''}`,
     stats,
   };
   return item;
@@ -222,7 +233,10 @@ export function computeRewards(event, place, totalRacers) {
   for (let i = 0; i < drops; i++) {
     let minR = place === 1 && event.level >= 6 ? 1 : 0;
     if (i === 0 && place === 1 && fx.goldenTouch) minR = 2;
-    items.push(genItem(lvl, rollRarity(total.luck, minR, place === 1 ? event.level * 0.08 : 0)));
+    // race-exclusive Apex Champions parts: mostly for winners, more in higher events
+    const apexChance = place === 1 ? 0.22 + event.level * 0.012 : place <= 3 ? 0.08 : 0;
+    const brand = Math.random() < apexChance ? 'apex' : undefined;
+    items.push(genItem(lvl, rollRarity(total.luck, brand ? Math.max(minR, 1) : minR, place === 1 ? event.level * 0.08 : 0), undefined, brand, 'race'));
   }
   return { xp, coins, items };
 }
@@ -235,15 +249,18 @@ export function applyRewards(event, place, rewards) {
   if (place <= 3) state.record.podiums++;
   const prev = state.best[event.id];
   if (!prev || place < prev) state.best[event.id] = place;
+  state.shop = null; // new parts in the shop after every race
   const levels = addXp(rewards.xp);
   save();
   return levels;
 }
 
-// ---------- Car garage ----------
-export function carPrice(car) { return car.starter ? CAR_PRICE : car.price; }
+// ---------- Car dealership / garage ----------
+export function carPrice(car) { return car.price; }
+export const carUnlocked = car => car.starter || state.level >= car.unlock;
 export function buyCar(car) {
   if (state.ownedCars.includes(car.id)) return true;
+  if (!carUnlocked(car)) return false;
   const price = carPrice(car);
   if (state.coins < price) return false;
   state.coins -= price;
@@ -253,17 +270,60 @@ export function buyCar(car) {
 }
 export function switchCar(car) {
   state.paints[state.carId] = state.paint;
+  state.liveries[state.carId] = state.livery;
   state.carId = car.id;
   state.paint = state.paints[car.id] || car.defaultPaint;
+  state.livery = state.liveries[car.id] || car.livery || 'none';
   save();
 }
+export const liveryOf = () => (state.livery && state.livery !== 'none' ? { type: state.livery, num: state.raceNum } : null);
 
 // ---------- Shop ----------
+export const shopPrice = it => Math.round((60 + it.level * 22) * RARITIES[RARITY_INDEX[it.rarity]].mult ** 2.2);
+export const rerollCost = () => 40 + state.level * 10;
+/** parts shop stock: specific parts from the regular brands, up to rare */
+export function shopStock() {
+  if (!state.shop) {
+    const { total } = computeStats();
+    const items = [];
+    for (let i = 0; i < SHOP_SIZE; i++) {
+      let r = RARITY_INDEX[rollRarity(total.luck)];
+      r = Math.min(r, SHOP_MAX_RARITY);
+      const lvl = Math.max(1, state.level + Math.floor(rand(-1, 1.5)));
+      const it = genItem(lvl, RARITIES[r].id, undefined, undefined, 'shop');
+      it.id = 's' + Math.floor(Math.random() * 1e9);
+      items.push(it);
+    }
+    state.shop = { items };
+    save();
+  }
+  return state.shop.items;
+}
+export function buyShopItem(id) {
+  const it = state.shop && state.shop.items.find(i => i.id === id);
+  if (!it) return null;
+  const price = shopPrice(it);
+  if (state.coins < price) return null;
+  state.coins -= price;
+  state.shop.items = state.shop.items.filter(i => i !== it);
+  it.id = 'i' + (state.nextId++);
+  it.isNew = true;
+  state.inventory.push(it);
+  save();
+  return it;
+}
+export function rerollShop() {
+  const c = rerollCost();
+  if (state.coins < c) return false;
+  state.coins -= c; state.shop = null; shopStock();
+  return true;
+}
 export function buyCrate(crate) {
   if (state.coins < crate.price) return null;
   state.coins -= crate.price;
   const { total } = computeStats();
-  const item = genItem(state.level, rollRarity(total.luck, crate.minRarity, crate.legendaryBoost));
+  const brand = Math.random() < crate.phantom ? 'phantom' : undefined;
+  const item = genItem(state.level, rollRarity(total.luck, crate.minRarity, crate.legendaryBoost), undefined, brand, 'crate');
   state.inventory.push(item);
   save();
   return item;

@@ -8,7 +8,7 @@ import { BRAND_BY_ID, RARITIES, RARITY_INDEX } from './data.js';
 import { M, paintMat, blobTexture, disposeObject } from './look.js';
 
 export { blobTexture, disposeObject };
-import { V, mesh, profileGeo, beam, tube, cylX, cylZ, box, roundBox } from './geom.js';
+import { V, mesh, profileGeo, beam, tube, cylX, cylZ, box, roundBox, mergeStatic } from './geom.js';
 import { BODIES, buildBody } from './bodies.js';
 
 // ---------- equipment ----------
@@ -23,7 +23,7 @@ function brandMats(item, ud) {
   const acc = paintMat(b.accent);
   const led = new THREE.MeshStandardMaterial({ color: b.color, emissive: new THREE.Color(b.color), emissiveIntensity: 0.4 + glow * 2, roughness: 0.2 });
   if (idx >= 3) ud.glowMats.push({ m: led, base: 0.4 + glow * 2 });
-  return { main, acc, led, b, idx };
+  return { main, acc, led, b, idx, look: b.look ?? b.style };
 }
 
 // airfoil (chord along z, leading edge forward), extruded across `span`
@@ -86,7 +86,7 @@ function buildWheel(def, side, item, ud) {
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; face.add(mesh(cylX(0.012, 0.03, 8), M.chrome(), 0.03, Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65)); }
   };
   const lip = mat => face.add(mesh(new THREE.TorusGeometry(rr - 0.012, 0.018, 8, 36).rotateY(Math.PI / 2), mat, 0.0, 0, 0));
-  const style = b ? b.style : -1;
+  const style = b ? (b.look ?? b.style) : -1;
   if (style === -1) { spokes(5, M.alu(), 0.07); hub(M.alu()); lip(M.alu()); }
   else if (style === 0) { spokes(5, M.gunmetal(), 0.035, 0.03, 0, 0.11); hub(M.gunmetal()); lip(M.chrome()); }
   else if (style === 1) {
@@ -96,7 +96,17 @@ function buildWheel(def, side, item, ud) {
     face.add(mesh(cylX(rr - 0.02, 0.02, 28), M.matteBlack(), -0.03, 0, 0));
     spokes(8, M.alu(), 0.06, 0.03, 0.5); hub(paintMat(b.color)); lip(M.alu());
   } else if (style === 3) { spokes(7, M.gold(), 0.05); hub(M.gold()); lip(M.chrome()); }
-  else {
+  else if (style === 5) { // Phantom turbine aero disc with glowing ring
+    face.add(mesh(cylX(rr - 0.02, 0.02, 32), M.carbon(), -0.025, 0, 0));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const bl = mesh(box(0.02, rr * 0.62, 0.05), M.gunmetal(), 0.0, Math.cos(a) * rr * 0.5, Math.sin(a) * rr * 0.5);
+      bl.rotation.x = a; bl.rotation.y = 0.6; face.add(bl);
+    }
+    const { led } = brandMats(item, ud);
+    face.add(mesh(new THREE.TorusGeometry(rr - 0.03, 0.012, 6, 36).rotateY(Math.PI / 2), led, 0.01, 0, 0));
+    hub(M.matteBlack(), 0.06);
+  } else {
     face.add(mesh(cylX(rr - 0.02, 0.025, 28), M.matteBlack(), -0.02, 0, 0));
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; face.add(mesh(cylX(0.045, 0.03, 12), M.well(), 0.0, Math.cos(a) * rr * 0.55, Math.sin(a) * rr * 0.55)); }
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; face.add(mesh(cylX(0.012, 0.03, 6), M.chrome(), 0.01, Math.cos(a) * (rr - 0.03), Math.sin(a) * (rr - 0.03))); }
@@ -115,33 +125,54 @@ function buildSpoiler(def, item, ud) {
   const g = new THREE.Group();
   const { main, acc, led, b, idx } = brandMats(item, ud);
   const s = 1 + idx * 0.05;
-  const span = def.halfW * 2 - 0.1;
-  const [x, y, z] = b.style === 4 ? def.roof : def.deck;
-  g.position.set(x, y, z);
-  if (b.style === 0) { // GT wing
-    for (const sx of [-0.45, 0.45]) g.add(mesh(box(0.025, 0.48 * s, 0.18), M.gunmetal(), sx, 0.24 * s, 0.02));
-    const w = mesh(airfoil(span * s, 0.46), M.carbon(), 0, 0.5 * s, -0.05); w.rotation.x = 0.12; g.add(w);
-    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.2, 0.46), main, sx * span * s / 2, 0.5 * s, -0.06));
-    if (idx >= 2) g.add(mesh(box(span * s * 0.9, 0.012, 0.012), led, 0, 0.53 * s, -0.29));
-  } else if (b.style === 1) { // ducktail
+  const mt = def.mount.spoiler;
+  let look = b.look ?? b.style;
+  // a roof fin needs a fixed roof: on open cars it becomes a trunk lip
+  if (look === 4 && !def.mount.roofFin) look = 1;
+  const span = look === 4 ? def.mount.roofW * 0.95 : mt.span;
+  const u = mt.up; // upright height: tall on trunks, short on hatch/roof edges
+  g.position.set(...(look === 4 ? def.mount.roofFin : mt.pos));
+  if (look === 0) { // GT wing
+    const up = 0.48 * s * u;
+    for (const sx of [-0.45, 0.45]) g.add(mesh(box(0.025, up, 0.18), M.gunmetal(), sx * span / 1.6, up / 2, 0.02));
+    const w = mesh(airfoil(span * s, 0.46), b.id === 'apex' ? main : M.carbon(), 0, up + 0.02, -0.05); w.rotation.x = 0.12; g.add(w);
+    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.2, 0.46), b.id === 'apex' ? M.gold() : main, sx * span * s / 2, up + 0.02, -0.06));
+    if (idx >= 2) g.add(mesh(box(span * s * 0.9, 0.012, 0.012), led, 0, up + 0.05, -0.29));
+    return g;
+  }
+  if (look === 5) { // Phantom blade: thin floating wing on swept pylons, glowing end plates
+    const up = 0.42 * s * u;
+    for (const sx of [-1, 1]) g.add(beam(V(sx * span * 0.28, 0, 0.12), V(sx * span * 0.3, up, -0.12), 0.02, 0.1, M.carbon()));
+    const w = mesh(airfoil(span * s * 1.02, 0.36, 0.04), M.carbon(), 0, up + 0.02, -0.12); w.rotation.x = 0.1; g.add(w);
+    for (const sx of [-1, 1]) {
+      g.add(mesh(roundBox(0.015, 0.16, 0.4, 0.05), M.carbon(), sx * span * s * 0.51, up + 0.03, -0.14));
+      g.add(mesh(box(0.018, 0.012, 0.4), led, sx * span * s * 0.51, up + 0.105, -0.14));
+    }
+    g.add(mesh(box(span * s * 0.95, 0.01, 0.01), led, 0, up + 0.045, -0.3));
+    return g;
+  }
+  if (look === 1) { // ducktail
     g.add(mesh(profileGeo(sh => { sh.moveTo(0.18, 0); sh.lineTo(-0.16, 0); sh.quadraticCurveTo(-0.22, 0.02, -0.25, 0.1 * s); sh.quadraticCurveTo(-0.02, 0.06, 0.18, 0.012); }, span - 0.1, 0.02), main, 0, 0.0, -0.02));
     g.add(mesh(box(span - 0.2, 0.012, 0.012), idx >= 2 ? led : acc, 0, 0.1 * s, -0.26));
-  } else if (b.style === 2) { // twin element
-    for (const sx of [-0.5, 0.5]) g.add(mesh(box(0.03, 0.62 * s, 0.12), M.carbon(), sx, 0.31 * s, 0));
-    const w1 = mesh(airfoil(span * s, 0.42), M.carbon(), 0, 0.42 * s, -0.02); w1.rotation.x = 0.08; g.add(w1);
-    const w2 = mesh(airfoil(span * s, 0.26, 0.04), main, 0, 0.56 * s, -0.2); w2.rotation.x = 0.35; g.add(w2);
-    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.3, 0.5), main, sx * span * s / 2, 0.48 * s, -0.08));
-    if (idx >= 2) g.add(mesh(box(span * s * 0.9, 0.012, 0.012), led, 0, 0.6 * s, -0.33));
-  } else if (b.style === 3) { // swan neck
+  } else if (look === 2) { // twin element
+    const k = s * u;
+    for (const sx of [-0.5, 0.5]) g.add(mesh(box(0.03, 0.62 * k, 0.12), M.carbon(), sx * span / 1.6, 0.31 * k, 0));
+    const w1 = mesh(airfoil(span * s, 0.42), M.carbon(), 0, 0.42 * k, -0.02); w1.rotation.x = 0.08; g.add(w1);
+    const w2 = mesh(airfoil(span * s, 0.26, 0.04), main, 0, 0.42 * k + 0.14 * s, -0.2); w2.rotation.x = 0.35; g.add(w2);
+    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.3, 0.5), main, sx * span * s / 2, 0.42 * k + 0.06, -0.08));
+    if (idx >= 2) g.add(mesh(box(span * s * 0.9, 0.012, 0.012), led, 0, 0.42 * k + 0.18 * s, -0.33));
+  } else if (look === 3) { // swan neck
+    const k = s * u;
     for (const sx of [-0.42, 0.42]) {
-      const curve = new THREE.QuadraticBezierCurve3(V(sx, 0, 0.1), V(sx, 0.8 * s, 0.25), V(sx, 0.66 * s, -0.12));
+      const px = sx * span / 1.6;
+      const curve = new THREE.QuadraticBezierCurve3(V(px, 0, 0.1), V(px, 0.8 * k, 0.25), V(px, 0.66 * k, -0.12));
       g.add(mesh(new THREE.TubeGeometry(curve, 16, 0.025, 8), M.gold()));
     }
-    const w = mesh(airfoil(span * s, 0.48), main, 0, 0.6 * s, -0.12); w.rotation.x = 0.14; g.add(w);
-    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.28, 0.56), M.gold(), sx * span * s / 2, 0.6 * s, -0.12));
-  } else { // roof spoiler
-    g.add(mesh(profileGeo(sh => { sh.moveTo(0.1, -0.02); sh.lineTo(-0.3, -0.03); sh.quadraticCurveTo(-0.42, -0.02, -0.46, 0.04); sh.quadraticCurveTo(-0.1, 0.04, 0.1, 0.0); }, 1.4 * s, 0.03), main, 0, 0.0, -0.72));
-    if (idx >= 2) g.add(mesh(box(1.1, 0.02, 0.012), led, 0, 0.03, -1.18));
+    const w = mesh(airfoil(span * s, 0.48), main, 0, 0.6 * k, -0.12); w.rotation.x = 0.14; g.add(w);
+    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.28, 0.56), M.gold(), sx * span * s / 2, 0.6 * k, -0.12));
+  } else { // roof fin at the trailing edge of the roof
+    g.add(mesh(profileGeo(sh => { sh.moveTo(0.1, -0.02); sh.lineTo(-0.3, -0.03); sh.quadraticCurveTo(-0.42, -0.02, -0.46, 0.04); sh.quadraticCurveTo(-0.1, 0.04, 0.1, 0.0); }, span * s, 0.03), main, 0, 0.0, 0));
+    if (idx >= 2) g.add(mesh(box(span * 0.8, 0.02, 0.012), led, 0, 0.03, -0.46));
   }
   return g;
 }
@@ -150,62 +181,83 @@ function buildBumper(def, item, ud) {
   if (!item) return null;
   const g = new THREE.Group();
   g.position.set(0, 0, def.front);
-  const { main, acc, led, b, idx } = brandMats(item, ud);
+  const { main, led, b, idx, look } = brandMats(item, ud);
   const W = def.halfW * 2;
-  if (b.style === 0) { // splitter
-    g.add(mesh(roundBox(W * 0.98, 0.025, 0.38, 0.01), M.carbon(), 0, 0.25, 0.02));
-    g.add(mesh(box(W * 0.98, 0.012, 0.012), main, 0, 0.27, 0.21));
-    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.12, 0.3), M.carbon(), sx * W * 0.48, 0.3, 0.04));
-  } else if (b.style === 1) { // canards + lip
-    g.add(mesh(roundBox(W * 0.95, 0.03, 0.22, 0.01), M.carbon(), 0, 0.25, -0.02));
+  // heights are authored for a low sports car (nose 0.22 .. 0.9 m) and remapped to this car's nose
+  const fb = def.mount.frontBot, ft = def.mount.frontTop;
+  const Y = y => fb + (y - 0.22) * (ft - fb) / 0.68;
+  if (look === 0) { // splitter
+    g.add(mesh(roundBox(W * 0.98, 0.025, 0.38, 0.01), b.id === 'apex' ? main : M.carbon(), 0, Y(0.25), 0.02));
+    g.add(mesh(box(W * 0.98, 0.012, 0.012), b.id === 'apex' ? M.gold() : main, 0, Y(0.27), 0.21));
+    for (const sx of [-1, 1]) g.add(mesh(box(0.012, 0.12, 0.3), M.carbon(), sx * W * 0.48, Y(0.3), 0.04));
+  } else if (look === 1) { // canards + lip
+    g.add(mesh(roundBox(W * 0.95, 0.03, 0.22, 0.01), M.carbon(), 0, Y(0.25), -0.02));
     for (const sx of [-1, 1]) for (const [dy, a] of [[0.36, 0.3], [0.48, 0.22]]) {
-      const c = mesh(box(0.26, 0.01, 0.16), M.carbon(), sx * (W / 2 - 0.12), dy, -0.06); c.rotation.z = sx * a; g.add(c);
+      const c = mesh(box(0.26, 0.01, 0.16), M.carbon(), sx * (W / 2 - 0.12), Y(dy), -0.06); c.rotation.z = sx * a; g.add(c);
     }
-    g.add(mesh(box(W * 0.9, 0.01, 0.012), main, 0, 0.27, 0.09));
-  } else if (b.style === 2) { // skid plate + tow hook
-    const p = mesh(box(W * 0.8, 0.02, 0.5), M.alu(), 0, 0.27, -0.12); p.rotation.x = -0.15; g.add(p);
-    g.add(mesh(box(0.08, 0.06, 0.12), main, 0.4, 0.36, 0.02));
-    if (idx >= 2) g.add(mesh(box(W * 0.7, 0.015, 0.015), led, 0, 0.3, 0.12));
-  } else if (b.style === 3) { // chrome bar
-    g.add(mesh(cylX(0.06, W * 0.92), M.chrome(), 0, 0.42, 0.06));
-    for (const sx of [-1, 1]) g.add(mesh(cylZ(0.035, 0.15), M.chrome(), sx * W * 0.35, 0.42, -0.02));
-    g.add(mesh(box(0.4, 0.02, 0.02), M.gold(), 0, 0.5, 0.06));
-  } else { // bull bar
+    g.add(mesh(box(W * 0.9, 0.01, 0.012), main, 0, Y(0.27), 0.09));
+  } else if (look === 2) { // skid plate + tow hook
+    const p = mesh(box(W * 0.8, 0.02, 0.5), M.alu(), 0, Y(0.27), -0.12); p.rotation.x = -0.15; g.add(p);
+    g.add(mesh(box(0.08, 0.06, 0.12), main, 0.4, Y(0.36), 0.02));
+    if (idx >= 2) g.add(mesh(box(W * 0.7, 0.015, 0.015), led, 0, Y(0.3), 0.12));
+  } else if (look === 3) { // chrome bar
+    g.add(mesh(cylX(0.06, W * 0.92), M.chrome(), 0, Y(0.42), 0.06));
+    for (const sx of [-1, 1]) g.add(mesh(cylZ(0.035, 0.15), M.chrome(), sx * W * 0.35, Y(0.42), -0.02));
+    g.add(mesh(box(0.4, 0.02, 0.02), M.gold(), 0, Y(0.5), 0.06));
+  } else if (look === 5) { // Phantom shadow splitter: deep carbon blade, LED edge, dive planes
+    g.add(mesh(roundBox(W * 1.02, 0.03, 0.46, 0.01), M.carbon(), 0, Y(0.24), 0.05));
+    g.add(mesh(box(W * 1.0, 0.012, 0.014), led, 0, Y(0.255), 0.28));
+    for (const sx of [-1, 1]) {
+      const c = mesh(box(0.3, 0.012, 0.2), M.carbon(), sx * (W / 2 - 0.08), Y(0.42), -0.08); c.rotation.z = sx * 0.35; g.add(c);
+      g.add(mesh(box(0.012, 0.1, 0.34), M.carbon(), sx * W * 0.5, Y(0.29), 0.06));
+      g.add(mesh(box(0.014, 0.012, 0.34), led, sx * W * 0.5, Y(0.34), 0.06));
+    }
+  } else { // bull bar (scaled to the nose height)
     const T = M.matteBlack();
     const z = 0.22;
-    for (const sx of [-0.5, 0.5]) g.add(tube(V(sx, 0.28, z), V(sx, 0.95, z - 0.05), 0.045, T));
-    g.add(tube(V(-0.62, 0.62, z), V(0.62, 0.62, z), 0.045, T));
-    g.add(tube(V(-0.5, 0.95, z - 0.05), V(0.5, 0.95, z - 0.05), 0.04, T));
-    for (const sx of [-0.5, 0.5]) g.add(tube(V(sx, 0.4, z), V(sx * 1.1, 0.45, -0.12), 0.035, T));
-    for (const sx of [-0.28, 0.28]) { g.add(mesh(cylZ(0.08, 0.08), M.trim(), sx, 0.78, z + 0.02)); g.add(mesh(cylZ(0.065, 0.02), M.headlight(), sx, 0.78, z + 0.065)); }
-    g.add(mesh(box(0.4, 0.05, 0.02), main, 0, 0.62, z + 0.05));
+    for (const sx of [-0.5, 0.5]) g.add(tube(V(sx, Y(0.28), z), V(sx, Y(0.95), z - 0.05), 0.045, T));
+    g.add(tube(V(-0.62, Y(0.62), z), V(0.62, Y(0.62), z), 0.045, T));
+    g.add(tube(V(-0.5, Y(0.95), z - 0.05), V(0.5, Y(0.95), z - 0.05), 0.04, T));
+    for (const sx of [-0.5, 0.5]) g.add(tube(V(sx, Y(0.4), z), V(sx * 1.1, Y(0.45), -0.12), 0.035, T));
+    for (const sx of [-0.28, 0.28]) { g.add(mesh(cylZ(0.08, 0.08), M.trim(), sx, Y(0.78), z + 0.02)); g.add(mesh(cylZ(0.065, 0.02), M.headlight(), sx, Y(0.78), z + 0.065)); }
+    g.add(mesh(box(0.4, 0.05, 0.02), main, 0, Y(0.62), z + 0.05));
   }
   return g;
 }
 
 function buildTurbo(def, item, ud) {
   const g = new THREE.Group();
-  const { main, acc, led, b, idx } = brandMats(item, ud);
-  const s = 1 + idx * 0.06;
+  const { main, led, b, idx, look } = brandMats(item, ud);
+  const s = (1 + idx * 0.06) * Math.min(1, def.mount.hoodW / 0.8);
+  // front-engined: on the hood. mid-engined: roof snorkel. rear-engined: on the engine lid.
   g.position.set(...def.hood);
-  if (b.style === 0) { // ram scoop
+  if (look === 0) { // ram scoop
     g.add(mesh(profileGeo(sh => { sh.moveTo(-0.45, 0); sh.quadraticCurveTo(-0.3, 0.16 * s, 0.1, 0.17 * s); sh.lineTo(0.3, 0.17 * s); sh.lineTo(0.32, 0.0); sh.closePath(); }, 0.62 * s, 0.04), main));
     g.add(mesh(box(0.48 * s, 0.11 * s, 0.03), M.grille(), 0, 0.09 * s, 0.31));
-  } else if (b.style === 1) { // twin snorkels
+    if (b.id === 'apex') g.add(mesh(box(0.5 * s, 0.012, 0.012), M.gold(), 0, 0.165 * s, 0.31));
+  } else if (look === 1) { // twin snorkels
     for (const sx of [-0.28, 0.28]) {
-      g.add(mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.34 * s, 18), M.carbon(), sx, 0.17 * s, -0.1));
-      const top = mesh(cylZ(0.085, 0.14, 18), main, sx, 0.36 * s, -0.06); g.add(top);
-      g.add(mesh(cylZ(0.06, 0.02, 18), M.matteBlack(), sx, 0.36 * s, 0.01));
+      g.add(mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.34 * s, 18), M.carbon(), sx * s, 0.17 * s, -0.1));
+      g.add(mesh(cylZ(0.085, 0.14, 18), main, sx * s, 0.36 * s, -0.06));
+      g.add(mesh(cylZ(0.06, 0.02, 18), M.matteBlack(), sx * s, 0.36 * s, 0.01));
     }
-  } else if (b.style === 2) { // blower with butterfly hat
+  } else if (look === 2) { // blower with butterfly hat
     g.add(mesh(roundBox(0.62 * s, 0.2, 0.62, 0.04), M.alu(), 0, 0.1, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.2 * s, 0.24 * s, 0.24, 28), main, 0, 0.32, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.17 * s, 0.17 * s, 0.03, 28), M.chrome(), 0, 0.45, 0));
     if (idx >= 2) g.add(mesh(new THREE.TorusGeometry(0.22 * s, 0.01, 6, 28).rotateX(Math.PI / 2), led, 0, 0.22, 0));
-  } else if (b.style === 3) { // NACA style gold intake
+  } else if (look === 3) { // NACA style gold intake
     g.add(mesh(profileGeo(sh => { sh.moveTo(-0.4, 0); sh.quadraticCurveTo(0, 0.07, 0.35, 0.06); sh.lineTo(0.36, 0); sh.closePath(); }, 0.8 * s, 0.03), main));
     g.add(mesh(box(0.55 * s, 0.045, 0.02), M.matteBlack(), 0, 0.035, 0.36));
     g.add(mesh(box(0.6 * s, 0.012, 0.02), M.gold(), 0, 0.065, 0.36));
+  } else if (look === 5) { // Phantom twin vortex: two exposed glowing compressor wheels
+    g.add(mesh(roundBox(0.7 * s, 0.08, 0.5, 0.03), M.carbon(), 0, 0.04, 0));
+    for (const sx of [-0.2, 0.2]) {
+      const hx = sx * s;
+      g.add(mesh(new THREE.TorusGeometry(0.13 * s, 0.045, 10, 28).rotateX(Math.PI / 2), M.gunmetal(), hx, 0.14, 0.02));
+      for (let i = 0; i < 8; i++) { const bl = mesh(box(0.11 * s, 0.05, 0.012), M.alu(), hx, 0.15, 0.02); bl.rotation.y = (i / 8) * Math.PI * 2; bl.translateX(0.05); g.add(bl); }
+      g.add(mesh(new THREE.TorusGeometry(0.15 * s, 0.008, 6, 28).rotateX(Math.PI / 2), led, hx, 0.18, 0.02));
+    }
   } else { // supercharger stack
     const blk = mesh(roundBox(0.66 * s, 0.3 * s, 0.8, 0.05), M.alu(), 0, 0.15 * s, -0.05); g.add(blk);
     for (let i = 0; i < 6; i++) g.add(mesh(box(0.68 * s, 0.015, 0.03), M.chrome(), 0, 0.05 + i * 0.04 * s, 0.36));
@@ -216,23 +268,51 @@ function buildTurbo(def, item, ud) {
   return g;
 }
 
+function bottle(look, main, led, len, r = 0.12) {
+  // one nitrous bottle lying along X
+  const g = new THREE.Group();
+  if (look === 5) { // Phantom plasma cell: glass tube with a glowing core
+    g.add(mesh(new THREE.CapsuleGeometry(r, len, 6, 20).rotateZ(Math.PI / 2), M.tint()));
+    g.add(mesh(new THREE.CapsuleGeometry(r * 0.45, len * 0.9, 4, 12).rotateZ(Math.PI / 2), led));
+    for (const sx of [-1, 1]) g.add(mesh(cylX(r * 1.05, 0.05, 20), M.carbon(), sx * (len / 2 + r * 0.3), 0, 0));
+    return g;
+  }
+  g.add(mesh(new THREE.CapsuleGeometry(r, len, 6, 20).rotateZ(Math.PI / 2), main));
+  g.add(mesh(cylX(r * 0.42, 0.1, 12), M.chrome(), len / 2 + r + 0.04, 0, 0));
+  g.add(mesh(cylZ(0.03, 0.08, 10), M.chrome(), len / 2 + r + 0.08, 0, 0.02));
+  for (const sx of [-0.3, 0.3]) g.add(mesh(new THREE.TorusGeometry(r + 0.005, 0.012, 6, 20).rotateY(Math.PI / 2), M.matteBlack(), sx * len, 0, 0));
+  return g;
+}
+
 function buildNitro(def, item, ud) {
   const g = new THREE.Group();
-  const { main, led, idx } = brandMats(item, ud);
+  const { main, led, idx, look } = brandMats(item, ud);
   const n = 1 + Math.floor(idx / 2);
-  const [x, y, z, mount] = def.nitroAt;
-  g.position.set(x, y, z);
-  if (mount === 'roof') { // roof rack
-    for (const sz of [-0.32, 0.32]) g.add(mesh(box(1.3, 0.04, 0.05), M.matteBlack(), 0, 0.0, sz));
+  const nm = def.mount.nitro;
+  const glow = idx >= 3 || look === 5;
+  const ring = (gb, r, len) => { if (glow && look !== 5) gb.add(mesh(new THREE.TorusGeometry(r + 0.003, 0.006, 6, 20).rotateY(Math.PI / 2), led, 0, 0, 0)); };
+  if (nm.mode === 'cabin') {
+    // standing upright behind the front seats, visible through the windows
+    const z = nm.z, y = def.sp.beltY(z) - 0.1;
+    g.position.set(0, y, z);
+    for (let i = 0; i < n + 1; i++) {
+      const b = bottle(look, main, led, 0.42, 0.09);
+      b.rotation.z = Math.PI / 2;
+      b.position.set((i - n / 2) * 0.26, 0.1, 0);
+      ring(b, 0.09); g.add(b);
+    }
+    g.add(mesh(box((n + 1) * 0.26 + 0.1, 0.04, 0.05), M.matteBlack(), 0, 0.05, 0.1)); // mounting bracket
+    return g;
   }
+  g.position.set(...nm.pos);
+  if (nm.mode === 'roof') for (const sz of [-0.32, 0.32]) g.add(mesh(box(1.3, 0.04, 0.05), M.matteBlack(), 0, 0.0, sz)); // roof rack
+  if (nm.mode === 'bed') g.add(mesh(box(1.7, 0.06, 0.9), M.gunmetal(), 0, 0.03, 0)); // bed tray
+  const len = nm.mode === 'bed' ? 1.1 : nm.mode === 'cockpit' ? 0.62 : 0.8;
+  const r = nm.mode === 'bed' ? 0.15 : 0.12;
   for (let i = 0; i < n; i++) {
-    const zz = (i - (n - 1) / 2) * 0.3;
-    const len = 0.8;
-    g.add(mesh(new THREE.CapsuleGeometry(0.12, len, 6, 20).rotateZ(Math.PI / 2), main, 0, 0.12, zz));
-    g.add(mesh(cylX(0.05, 0.1, 12), M.chrome(), len / 2 + 0.16, 0.12, zz));
-    g.add(mesh(cylZ(0.03, 0.08, 10), M.chrome(), len / 2 + 0.2, 0.12, zz + 0.02));
-    for (const sx of [-0.25, 0.25]) g.add(mesh(new THREE.TorusGeometry(0.125, 0.012, 6, 20).rotateY(Math.PI / 2), M.matteBlack(), sx, 0.12, zz));
-    if (idx >= 3) g.add(mesh(new THREE.TorusGeometry(0.123, 0.006, 6, 20).rotateY(Math.PI / 2), led, 0, 0.12, zz));
+    const b = bottle(look, main, led, len, r);
+    b.position.set(0, r, (i - (n - 1) / 2) * (r * 2.5));
+    ring(b, r); g.add(b);
   }
   return g;
 }
@@ -242,10 +322,10 @@ function buildExhaust(def, item, ud) {
   const pts = [];
   const z = def.rear + 0.05;
   const y = def.exhaustY;
-  const tip = (x, py, pz, r, mat, len = 0.3, dir = 'z') => {
+  const tip = (x, py, pz, r, mat, len = 0.3, dir = 'z', seg = 20) => {
     if (dir === 'z') {
-      g.add(mesh(cylZ(r, len, 20), mat, x, py, pz));
-      g.add(mesh(cylZ(r * 0.78, 0.02, 16), M.well(), x, py, pz - len / 2 - 0.001));
+      g.add(mesh(cylZ(r, len, seg), mat, x, py, pz));
+      g.add(mesh(cylZ(r * 0.78, 0.02, seg), M.well(), x, py, pz - len / 2 - 0.001));
       pts.push(V(x, py, pz - len / 2));
     } else { // vertical stack
       g.add(mesh(new THREE.CylinderGeometry(r, r, len, 20), mat, x, py, pz));
@@ -255,22 +335,27 @@ function buildExhaust(def, item, ud) {
   };
   if (!item) for (const [tx, ty] of def.stockTips || [[0.55, y]]) tip(tx, ty, z, 0.048, M.chrome(), 0.2);
   else {
-    const { main, led, b, idx } = brandMats(item, ud);
-    if (b.style === 0) for (const x of [-0.62, -0.46, 0.46, 0.62]) tip(x, y, z, 0.055, M.chrome());
-    else if (b.style === 1) {
+    const { main, led, b, idx, look } = brandMats(item, ud);
+    const tw = Math.min(0.62, def.halfW - 0.3); // keep tips inside narrow tails
+    if (look === 0) for (const x of [-tw, -tw + 0.15, tw - 0.15, tw]) tip(x, y, z, 0.055, b.id === 'apex' ? M.gold() : M.chrome());
+    else if (look === 1) { // side pipes exit ahead of the rear wheels, at sill height
+      const sy = def.mount.sill + 0.04;
       for (const sx of [-1, 1]) {
         const px = sx * (def.halfW + 0.02);
-        g.add(mesh(cylZ(0.06, 0.9, 18), M.chrome(), px, 0.32, def.axleR + def.archR + 0.55));
-        pts.push(V(px, 0.32, def.axleR + def.archR + 0.1));
-        g.add(mesh(cylZ(0.065, 0.05, 18), main, px, 0.32, def.axleR + def.archR + 0.12));
+        g.add(mesh(cylZ(0.06, 0.9, 18), M.chrome(), px, sy, def.axleR + def.archR + 0.55));
+        pts.push(V(px, sy, def.axleR + def.archR + 0.1));
+        g.add(mesh(cylZ(0.065, 0.05, 18), main, px, sy, def.axleR + def.archR + 0.12));
       }
-    } else if (b.style === 2) {
-      for (const x of [-0.42, 0.42]) { tip(x, y, z, 0.075, M.chrome(), 0.3); if (idx >= 2) g.add(mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 20), led, x, y, z - 0.15)); }
-    } else if (b.style === 3) {
-      for (const x of [-0.5, 0.5]) tip(x, y, z, 0.08, M.gold(), 0.32);
-    } else {
-      for (const x of [-0.45, 0.45]) tip(x, def.deck[1] + 0.3, def.deck[2] + 0.6, 0.07, M.chrome(), 0.75, 'y');
-      g.add(mesh(box(1.0, 0.04, 0.04), main, 0, def.deck[1] + 0.45, def.deck[2] + 0.6));
+    } else if (look === 2) {
+      for (const x of [-tw * 0.7, tw * 0.7]) { tip(x, y, z, 0.075, M.chrome(), 0.3); if (idx >= 2) g.add(mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 20), led, x, y, z - 0.15)); }
+    } else if (look === 3) {
+      for (const x of [-tw * 0.8, tw * 0.8]) tip(x, y, z, 0.08, M.gold(), 0.32);
+    } else if (look === 5) { // Phantom hex burners in the centre
+      for (const x of [-0.13, 0.13]) { tip(x, y + 0.02, z, 0.085, M.gunmetal(), 0.28, 'z', 6); g.add(mesh(new THREE.TorusGeometry(0.075, 0.009, 6, 6), led, x, y + 0.02, z - 0.15)); }
+    } else { // stacks: behind the cab / on the engine lid / trunk, per car
+      const [sy, sz] = def.mount.stacks;
+      for (const x of [-0.45, 0.45]) tip(x, sy, sz, 0.07, M.chrome(), 0.75, 'y');
+      g.add(mesh(box(1.0, 0.04, 0.04), main, 0, sy + 0.15, sz));
     }
   }
   ud.exhausts = pts;
@@ -280,14 +365,14 @@ function buildExhaust(def, item, ud) {
 /**
  * Build a full car. `items` = map slotId -> item (or undefined).
  */
-export function buildCar(bodyId, paint, items = {}) {
+export function buildCar(bodyId, paint, items = {}, livery = null) {
   const def = BODIES[bodyId];
   const root = new THREE.Group();
   const chassis = new THREE.Group();
   root.add(chassis);
   const ud = { glowMats: [], wheels: [], frontWheels: [], exhausts: [], chassis, def };
   const P = paintMat(paint);
-  buildBody(chassis, P, def);
+  buildBody(chassis, P, def, livery);
 
   const wheelPos = [
     [-def.track, def.axleF, -1, true], [def.track, def.axleF, 1, true],
@@ -304,9 +389,17 @@ export function buildCar(bodyId, paint, items = {}) {
 
   if (items.spoiler) chassis.add(buildSpoiler(def, items.spoiler, ud));
   const bump = buildBumper(def, items.bumper, ud); if (bump) chassis.add(bump);
-  if (items.turbo) chassis.add(buildTurbo(def, items.turbo, ud));
+  if (items.turbo) {
+    chassis.add(buildTurbo(def, items.turbo, ud));
+    // a turbo part replaces factory hood scoops
+    const rm = []; chassis.traverse(o => { if (o.name === 'stockScoop') rm.push(o); }); rm.forEach(o => o.parent.remove(o));
+  }
   if (items.nitro) chassis.add(buildNitro(def, items.nitro, ud));
   chassis.add(buildExhaust(def, items.exhaust, ud));
+
+  // bake all static parts into one mesh per material (wheels merge into their spinning hubs)
+  mergeStatic(chassis);
+  for (const w of ud.wheels) mergeStatic(w);
 
   // legendary underglow
   const legend = Object.values(items).find(it => it && it.rarity === 'legendary');

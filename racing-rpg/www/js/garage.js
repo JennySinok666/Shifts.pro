@@ -85,9 +85,9 @@ export class Garage {
     window.addEventListener('pointerup', () => { this.dragging = false; });
   }
 
-  setCar(body, paint, items) {
+  setCar(body, paint, items, livery) {
     if (this.car) { this.scene.remove(this.car); disposeObject(this.car); }
-    this.car = buildCar(body, paint, items);
+    this.car = buildCar(body, paint, items, livery);
     this.scene.add(this.car);
     this.pop = 0.2;
   }

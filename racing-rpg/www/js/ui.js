@@ -6,6 +6,7 @@ import {
   STATS, STAT_KEYS, RARITIES, RARITY_INDEX, SLOTS, SLOT_BY_ID, BRANDS, BRAND_BY_ID, SET_THRESHOLDS,
   CARS, CAR_BY_ID, PAINTS, EVENTS, THEMES, SKILLS, SKILL_BRANCHES, SKILL_BY_ID, CRATES, xpToNext, MAX_LEVEL,
 } from './data.js';
+import { LIVERIES } from './bodies.js';
 import * as S from './state.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './audio.js';
 import { fmtTime } from './race.js';
@@ -18,6 +19,10 @@ let app = null; // { garage, startRace(event), refreshCar() }
 let panel = null;
 let partsFilter = 'all';
 let selectIdx = 0;
+let shopTab = 'parts';
+let dealerSel = null;
+const CLS_COLOR = { D: '#9aa4ae', C: '#52d46a', B: '#3fa2ff', A: '#b86bff', S: '#ff9a1f' };
+const SOURCE_TAG = { crate: '🎁 רק בתיבות', race: '🏆 רק בזכייה במירוצים' };
 
 export function initUI(appApi) {
   app = appApi;
@@ -44,6 +49,7 @@ const FX_TEXT = {
   slipstream: v => `סליפסטרים (x${v})`,
   lapRefill: () => 'ניטרו מלא בכל הקפה',
   goldenTouch: () => 'ניצחון = פריט נדיר+',
+  nitroMin: v => `ניטרו נדלק מחדש כבר ב-${Math.max(5, 25 - v)}%`,
 };
 
 // ---------------- Car select ----------------
@@ -51,13 +57,13 @@ export function showSelect() {
   panel = null;
   const starters = CARS.filter(c => c.starter);
   const c = starters[selectIdx];
-  app.garage.setCar(c.body, c.defaultPaint, {});
+  app.garage.setCar(c.body, c.defaultPaint, {}, c.livery !== 'none' ? { type: c.livery, num: 7 } : null);
   app.garage.setShift('select');
   const max = 50;
   ui().innerHTML = `
     <div class="select-screen">
       <div class="logo">GEAR<span>SAGA</span></div>
-      <div class="tagline">RPG של מירוצים — אסוף חלקים, בנה סטים, שלוט במסלול</div>
+      <div class="tagline">RPG של מירוצים — בחר את רכב הפתיחה שלך. עוד ${CARS.length - starters.length} רכבים נפתחים בסוכנות ככל שתעלה רמות</div>
       <div class="car-cards">
         ${starters.map((car, i) => `
           <button class="car-card ${i === selectIdx ? 'sel' : ''}" data-car="${i}">
@@ -82,7 +88,8 @@ export function showSelect() {
 export function showHub(openPanel = panel) {
   panel = openPanel;
   const st = S.state;
-  app.refreshCar();
+  if (!(panel === 'shop' && shopTab === 'cars' && dealerSel)) app.refreshCar();
+  else if (!app.previewing) app.previewCar(CAR_BY_ID[dealerSel]);
   const { total } = S.computeStats();
   const power = STAT_KEYS.reduce((a, k) => a + total[k], 0);
   const need = xpToNext(st.level);
@@ -181,6 +188,47 @@ function bindPanel(p) {
     confirmModal(`לאפס את כל הכישורים תמורת ${cost} 🪙?`, () => { S.state.coins -= cost; S.respecSkills(); showHub('skills'); });
   };
   // shop
+  p.querySelectorAll('[data-shoptab]').forEach(b => b.onclick = () => {
+    shopTab = b.dataset.shoptab; sfx('click');
+    if (shopTab !== 'cars') { dealerSel = null; app.refreshCar(true); }
+    showHub('shop');
+  });
+  p.querySelectorAll('[data-shopitem]').forEach(b => b.onclick = () => {
+    const it = S.state.shop.items.find(i => i.id === b.dataset.shopitem);
+    if (!it) return;
+    sfx('click');
+    const price = S.shopPrice(it);
+    modal(`${itemDetailHtml(it)}
+      <div class="modal-actions">
+        <button class="btn glow" data-buy ${S.state.coins < price ? 'disabled' : ''}>קנה ב-🪙 ${price.toLocaleString()}</button>
+        <button class="btn ghost" data-mclose>סגור</button>
+      </div>`, m => {
+      m.querySelector('[data-buy]').onclick = () => {
+        const got = S.buyShopItem(it.id);
+        if (!got) { sfx('error'); toast('אין מספיק מטבעות'); return; }
+        sfx('loot'); closeModal(); toast(`✅ ${got.name} נוסף לחלקים שלך`); showHub('shop');
+      };
+    });
+  });
+  const rr = p.querySelector('[data-reroll]');
+  if (rr) rr.onclick = () => { if (S.rerollShop()) { sfx('loot'); showHub('shop'); } else { sfx('error'); toast('אין מספיק מטבעות'); } };
+  p.querySelectorAll('[data-dealer]').forEach(b => b.onclick = () => {
+    const car = CAR_BY_ID[b.dataset.dealer];
+    sfx('click');
+    dealerSel = car.id;
+    app.previewCar(car);
+    showHub('shop');
+  });
+  const buyCarBtn = p.querySelector('[data-buycar]');
+  if (buyCarBtn) buyCarBtn.onclick = () => {
+    const car = CAR_BY_ID[buyCarBtn.dataset.buycar];
+    if (!S.carUnlocked(car)) { sfx('error'); toast(`🔒 נפתח ברמה ${car.unlock}`); return; }
+    const price = S.carPrice(car);
+    if (S.state.coins < price) { sfx('error'); toast(`צריך ${price.toLocaleString()} 🪙`); return; }
+    confirmModal(`לקנות את ${car.name} תמורת ${price.toLocaleString()} מטבעות?`, () => {
+      S.buyCar(car); sfx('levelup'); dealerSel = null; app.refreshCar(true); showHub('car'); toast(`🚗 ${car.name} נוסף למוסך!`);
+    });
+  };
   p.querySelectorAll('[data-crate]').forEach(b => b.onclick = () => {
     const crate = CRATES.find(c => c.id === b.dataset.crate);
     const item = S.buyCrate(crate);
@@ -193,11 +241,11 @@ function bindPanel(p) {
   p.querySelectorAll('[data-car-id]').forEach(b => b.onclick = () => {
     const car = CAR_BY_ID[b.dataset.carId];
     if (S.state.carId === car.id) return;
-    if (S.state.ownedCars.includes(car.id)) { S.switchCar(car); sfx('equip'); showHub('car'); return; }
-    const price = S.carPrice(car);
-    if (S.state.coins < price) { sfx('error'); toast(`צריך ${price.toLocaleString()} 🪙`); return; }
-    confirmModal(`לקנות את ${car.name} תמורת ${price.toLocaleString()} מטבעות?`, () => { S.buyCar(car); sfx('levelup'); showHub('car'); toast(`🚗 ${car.name} נוסף למוסך!`); });
+    S.switchCar(car); sfx('equip'); showHub('car');
   });
+  const toDealer = p.querySelector('[data-to-dealer]');
+  if (toDealer) toDealer.onclick = () => { shopTab = 'cars'; sfx('click'); showHub('shop'); };
+  p.querySelectorAll('[data-livery]').forEach(b => b.onclick = () => { S.state.livery = b.dataset.livery; S.save(); sfx('equip'); showHub('car'); });
   p.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { S.state.paint = b.dataset.paint; S.save(); sfx('equip'); showHub('car'); });
   const reset = p.querySelector('[data-reset]');
   if (reset) reset.onclick = () => confirmModal('למחוק את כל ההתקדמות ולהתחיל מחדש?', () => { S.resetSave(); showSelect(); });
@@ -297,6 +345,7 @@ function itemDetailHtml(it, showCompare = true) {
       <div class="ic-stats">${[...keys].map(k => statLine(k, it.stats[k] || 0, cmp ? (it.stats[k] || 0) - (cmp.stats[k] || 0) : 0)).join('')}</div>
       <div class="ic-set" style="--bc:${br.color}">
         <div class="set-name">סט ${br.name} <small>— ${br.he}</small> <span>(${have} מותקנים)</span></div>
+        ${SOURCE_TAG[br.source] ? `<div class="src-tag">${SOURCE_TAG[br.source]}</div>` : ''}
         ${br.bonuses.map((b, i) => `<div class="set-bonus ${have >= SET_THRESHOLDS[i] ? 'on' : ''}">(${SET_THRESHOLDS[i]}) ${b.text}</div>`).join('')}
       </div>
       ${cmp ? `<div class="ic-cmp">בהשוואה ל: <span style="color:${RARITY(cmp.rarity).color}">${esc(cmp.name)}</span></div>` : ''}
@@ -353,20 +402,77 @@ function renderSkills() {
 
 // ---------------- Shop ----------------
 function renderShop() {
+  const tabs = [['parts', '🔧 חלקים'], ['crates', '📦 תיבות'], ['cars', '🚗 סוכנות רכבים']];
+  return `
+    <div class="panel-head"><h2>🛒 חנות</h2><button class="icon-btn" data-close>✕</button></div>
+    <div class="tabs">${tabs.map(([id, he]) => `<button class="tab ${shopTab === id ? 'on' : ''}" data-shoptab="${id}">${he}</button>`).join('')}</div>
+    ${shopTab === 'parts' ? renderShopParts() : shopTab === 'crates' ? renderCrates() : renderDealer()}`;
+}
+
+function renderShopParts() {
+  const items = S.shopStock();
+  return `
+    <p class="muted">חלקים ספציפיים עד רמת <b style="color:${RARITIES[2].color}">נדיר</b>. המלאי מתחלף אחרי כל מירוץ.
+      חלקים <b style="color:${RARITIES[3].color}">אפיים</b> ו<b style="color:${RARITIES[4].color}">אגדיים</b> מגיעים רק מתיבות וממירוצים.</p>
+    <div class="shop-grid">
+      ${items.length ? items.map(it => {
+        const price = S.shopPrice(it);
+        const eqItem = S.state.equipped[it.slot] && S.getItem(S.state.equipped[it.slot]);
+        const diff = S.itemPower(it) - (eqItem ? S.itemPower(eqItem) : 0);
+        return `<button class="shop-item" data-shopitem="${it.id}" style="--rc:${RARITY(it.rarity).color}">
+          ${itemIcon(it)}
+          <div class="si-name" style="color:${RARITY(it.rarity).color}">${esc(it.name)}</div>
+          <div class="si-meta">${SLOT_BY_ID[it.slot].he} · Lv${it.level} ${diff > 0 ? `<span class="up">▲${diff}</span>` : ''}</div>
+          <div class="crate-price ${S.state.coins < price ? 'no' : ''}">🪙 ${price.toLocaleString()}</div>
+        </button>`;
+      }).join('') : '<div class="empty-list">נגמר המלאי! חזור אחרי המירוץ הבא.</div>'}
+    </div>
+    <button class="btn ghost small" data-reroll>🔄 רענן מלאי (${S.rerollCost()} 🪙)</button>
+    <div class="exclusive-note">
+      <span style="color:${BRAND_BY_ID.phantom.color}">◆ Phantom Labs</span> — ${SOURCE_TAG.crate} ·
+      <span style="color:${BRAND_BY_ID.apex.accent}">◆ Apex Champions</span> — ${SOURCE_TAG.race}
+    </div>`;
+}
+
+function renderCrates() {
   const { total } = S.computeStats();
   return `
-    <div class="panel-head"><h2>🛒 חנות ארגזים</h2><button class="icon-btn" data-close>✕</button></div>
     <p class="muted">הפריטים מותאמים לרמה שלך (${S.state.level}). המזל שלך (${Math.round(total.luck)} 🍀) משפר את הסיכוי לפריטים נדירים.</p>
     <div class="crate-list">
       ${CRATES.map(c => `
         <button class="crate" data-crate="${c.id}" style="--cc:${c.color}">
-          <div class="crate-box">📦</div>
+          <div class="crate-box">${c.id === 'phantom' ? '🔮' : c.id === 'legendary' ? '👑' : '📦'}</div>
           <div class="crate-name">${c.he}</div>
-          <div class="crate-odds">${c.minRarity ? `מינימום: <b style="color:${RARITIES[c.minRarity].color}">${RARITIES[c.minRarity].he}</b>` : 'כל הנדירויות'}</div>
-          <div class="crate-price ${S.state.coins < c.price ? 'no' : ''}">🪙 ${c.price}</div>
+          <div class="crate-odds">${c.minRarity ? `מינימום: <b style="color:${RARITIES[c.minRarity].color}">${RARITIES[c.minRarity].he}</b>` : 'כל הנדירויות'}
+            <br><span style="color:${BRAND_BY_ID.phantom.color}">${c.phantom >= 1 ? 'חלק Phantom מובטח' : `${Math.round(c.phantom * 100)}% Phantom`}</span></div>
+          <div class="crate-price ${S.state.coins < c.price ? 'no' : ''}">🪙 ${c.price.toLocaleString()}</div>
         </button>`).join('')}
     </div>
     <div class="rarity-legend">${RARITIES.map(r => `<span style="color:${r.color}">● ${r.he}</span>`).join('')}</div>`;
+}
+
+function renderDealer() {
+  const st = S.state, max = 70;
+  const sel = dealerSel && CAR_BY_ID[dealerSel];
+  return `
+    <p class="muted">רכבים חדשים נפתחים לקנייה כשאתה עולה רמות. לחץ על רכב כדי לראות אותו.</p>
+    ${sel ? `<div class="dealer-card" style="--cc:${CLS_COLOR[sel.cls]}">
+      <div class="dc-head"><b>${sel.name}</b><i class="cls">${sel.cls}</i></div>
+      <div class="cc-real">בהשראת ${sel.real}</div>
+      <div class="cc-desc">${sel.he}</div>
+      ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].he}</span><div class="bar"><div style="width:${(sel.base[k] / max) * 100}%"></div></div><em>${sel.base[k]}</em></div>`).join('')}
+      ${st.ownedCars.includes(sel.id) ? '<div class="owned">✔ ברשותך</div>'
+        : S.carUnlocked(sel) ? `<button class="btn glow" data-buycar="${sel.id}">קנה ב-🪙 ${S.carPrice(sel).toLocaleString()}</button>`
+        : `<button class="btn ghost" data-buycar="${sel.id}">🔒 נפתח ברמה ${sel.unlock}</button>`}
+    </div>` : ''}
+    <div class="car-list">${CARS.map(car => {
+      const owned = st.ownedCars.includes(car.id), open = S.carUnlocked(car);
+      return `<button class="car-row ${dealerSel === car.id ? 'cur' : ''} ${open ? '' : 'locked'}" data-dealer="${car.id}">
+        <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls}</i>
+        <div><b>${car.name}</b><small>${car.real}</small></div>
+        <span>${owned ? '✔' : open ? `🪙 ${car.price.toLocaleString()}` : `🔒 רמה ${car.unlock}`}</span>
+      </button>`;
+    }).join('')}</div>`;
 }
 
 // ---------------- Car panel ----------------
@@ -388,16 +494,20 @@ function renderCarPanel() {
       </div>`).join('') : '<p class="muted">התקן 2+ חלקים מאותו יצרן כדי להפעיל בונוס סט.</p>'}
     <h3>אפקטים מיוחדים</h3>
     ${fxList.length ? `<ul class="fx-list">${fxList.map(t => `<li>✨ ${t}</li>`).join('')}</ul>` : '<p class="muted">אין עדיין — השג אותם מסטים ומעץ הכישורים.</p>'}
-    <h3>המוסך שלך</h3>
-    <div class="car-list">${CARS.map(car => {
-      const owned = st.ownedCars.includes(car.id), cur = st.carId === car.id, price = S.carPrice(car);
+    <h3>המוסך שלך (${st.ownedCars.length}/${CARS.length})</h3>
+    <div class="car-list">${CARS.filter(car => st.ownedCars.includes(car.id)).map(car => {
+      const cur = st.carId === car.id;
       return `<button class="car-row ${cur ? 'cur' : ''}" data-car-id="${car.id}">
+        <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls}</i>
         <div><b>${car.name}</b><small>בהשראת ${car.real}</small></div>
-        <span>${cur ? 'בשימוש' : owned ? 'בחר' : `🪙 ${price.toLocaleString()}`}</span>
+        <span>${cur ? 'בשימוש' : 'בחר'}</span>
       </button>`;
     }).join('')}</div>
+    <button class="btn ghost small" data-to-dealer>🚗 לסוכנות הרכבים</button>
     <h3>צבע</h3>
     <div class="paints">${PAINTS.map(p => `<button class="paint ${st.paint === p ? 'on' : ''}" style="background:${p}" data-paint="${p}"></button>`).join('')}</div>
+    <h3>מדבקות (ליברי)</h3>
+    <div class="liveries">${LIVERIES.map(l => `<button class="liv ${st.livery === l.id ? 'on' : ''}" data-livery="${l.id}">${l.he}</button>`).join('')}</div>
     <h3>סטטיסטיקה</h3>
     <p class="muted">מירוצים: ${st.record.races} · ניצחונות: ${st.record.wins} · פודיומים: ${st.record.podiums}</p>
     <button class="btn danger small" data-reset>🗑️ התחל משחק חדש</button>`;

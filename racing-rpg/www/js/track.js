@@ -88,13 +88,14 @@ export class Track {
 
     scene.background = skyTexture(th.sky[0], th.sky[1]);
     scene.fog = new THREE.Fog(th.fog, night ? 90 : 160, night ? 520 : 700);
-    const sunDir = new THREE.Vector3(0.5, night ? 0.6 : 0.75, 0.35).normalize();
+    const sunset = id === 'desert';
+    const sunDir = new THREE.Vector3(0.5, night ? 0.6 : sunset ? 0.32 : 0.75, 0.35).normalize();
     scene.environment = skyEnv(renderer, th.sky[0], th.sky[1], th.ground, sunDir, night ? 0.5 : 16);
     scene.environmentIntensity = night ? 0.6 : 0.85;
 
     const hemi = new THREE.HemisphereLight(night ? 0x8a8ad0 : 0xcfe2ff, night ? 0x202030 : 0x5a5040, night ? 1.5 : 1.0);
     group.add(hemi);
-    const sun = new THREE.DirectionalLight(night ? 0xaab6ff : 0xfff1dc, night ? 1.8 : 3.0);
+    const sun = new THREE.DirectionalLight(night ? 0xaab6ff : sunset ? 0xffc48a : 0xfff1dc, night ? 1.8 : sunset ? 3.4 : 3.0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera;
@@ -131,7 +132,10 @@ export class Track {
     this.buildBarriers(group, night);
     if (night) this.buildStreetLights(group);
     this.buildStartGate(group);
+    this.buildGantries(group);
     this.buildBillboards(group);
+    if (!night) this.buildCliffs(group);
+    if (id === 'meadow' || id === 'snow') this.buildLake(group, id === 'snow');
     this.buildScenery(group);
     this.buildMountains(group);
     return group;
@@ -273,6 +277,107 @@ export class Track {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: lineTex, roughness: 0.7 }));
     line.position.set(0, 0.035, 0); line.receiveShadow = true; gate.add(line);
     group.add(gate);
+  }
+
+  /** sponsor gantries spanning the road (checkpoint arches) */
+  buildGantries(group) {
+    const names = [['CHECKPOINT', '#d62828', '#fff'], ['HOSHI TUNING', '#0fb5c7', '#111'], ['BLITZKRAFT', '#ffcf1a', '#111'], ['PHANTOM LABS', '#3a1d6e', '#c9a2ff'], ['APEX CHAMPIONS', '#f5f2ea', '#b8862a']];
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.35, metalness: 0.85 });
+    const span = ROAD_W / 2 + 2.5;
+    [0.22, 0.5, 0.76].forEach((f, k) => {
+      const i = Math.floor(f * this.N);
+      const p = this.pts[i], t = this.tan[i];
+      const [name, bg, fg] = names[(k + this.N) % names.length];
+      const tex = canvasTex(1024, 128, (x, w, h) => {
+        x.fillStyle = bg; x.fillRect(0, 0, w, h);
+        x.fillStyle = fg; x.font = 'bold italic 76px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(name, w / 2, h / 2 + 3);
+        x.fillStyle = fg; x.globalAlpha = 0.6; x.fillRect(0, 6, w, 5); x.fillRect(0, h - 11, w, 5);
+      }, { repeat: false });
+      const g = new THREE.Group();
+      g.position.copy(p); g.rotation.y = Math.atan2(t.x, t.z);
+      // lattice towers
+      for (const sx of [-1, 1]) {
+        for (const dx of [-0.35, 0.35]) for (const dz of [-0.35, 0.35]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 7.4, 6), steel); leg.position.set(sx * span + dx, 3.7, dz); leg.castShadow = true; g.add(leg);
+        }
+        for (let y = 0.8; y < 7.4; y += 1.1) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.75), steel); r.position.set(sx * span, y, 0); g.add(r); }
+      }
+      const tm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1, 1.5, 0.3), [steel, steel, steel, steel, tm, tm]);
+      banner.position.set(0, 7.1, 0); banner.castShadow = true; g.add(banner);
+      for (const y of [6.25, 7.95]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1, 0.1, 0.7), steel); tr.position.set(0, y, 0); g.add(tr); }
+      group.add(g);
+    });
+  }
+
+  /** canyon walls: stacks of big rocks lining stretches of the circuit */
+  buildCliffs(group) {
+    const rnd = this.rnd, id = this.themeId;
+    const pal = { meadow: ['#7d7468', '#8b8276', '#6c655b'], desert: ['#b5714a', '#c4855a', '#9c5e3e', '#d39a6a'], snow: ['#7c7f86', '#8d9097', '#6b6e75'] }[id];
+    const geos = [];
+    for (let v = 0; v < 3; v++) {
+      const g = new THREE.IcosahedronGeometry(1, 2);
+      const p = g.attributes.position;
+      const seed = rnd() * 10;
+      for (let k = 0; k < p.count; k++) {
+        const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+        // layered strata + lumps
+        const n = 1 + 0.22 * Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 + seed) + 0.12 * Math.sin(y * 9 + seed);
+        p.setXYZ(k, x * n, y * (0.95 + 0.08 * Math.sin(y * 14)), z * n);
+      }
+      g.computeVertexNormals();
+      geos.push(g.toNonIndexed());
+    }
+    const lim = ROAD_W / 2 + OFFROAD;
+    const spots = [];
+    const stretches = id === 'desert' ? 4 : 3;
+    for (let s = 0; s < stretches; s++) {
+      const start = Math.floor(rnd() * this.N), len = Math.floor(this.N * (0.06 + rnd() * 0.06));
+      const side = rnd() < 0.5 ? -1 : 1;
+      for (let j = 0; j < len; j += 2) {
+        const i = this.wrap(start + j);
+        if (i < 12 || i > this.N - 12) continue; // keep the start straight open
+        const p = this.pts[i], n = this.nrm[i];
+        for (const sd of (rnd() < 0.35 ? [side, -side] : [side])) {
+          const lat = lim + 3 + rnd() * 6;
+          const h = 5 + rnd() * 11;
+          if (this.distToRoad(p.x + n.x * sd * lat, p.z + n.z * sd * lat) < lim + 1.5) continue; // another part of the loop runs close
+          spots.push({ x: p.x + n.x * sd * lat, z: p.z + n.z * sd * lat, sx: 3 + rnd() * 3, sy: h, sz: 3 + rnd() * 3, r: rnd() * 6, v: Math.floor(rnd() * 3) });
+        }
+      }
+    }
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, flatShading: true });
+    const dummy = new THREE.Object3D(), c = new THREE.Color();
+    for (let v = 0; v < 3; v++) {
+      const list = spots.filter(sp => sp.v === v);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(geos[v], mat, list.length);
+      im.castShadow = true; im.receiveShadow = true;
+      list.forEach((sp, i) => {
+        dummy.position.set(sp.x, sp.sy * 0.55 - 0.5, sp.z); dummy.rotation.set(0, sp.r, 0); dummy.scale.set(sp.sx, sp.sy, sp.sz);
+        dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+        im.setColorAt(i, c.set(pal[i % pal.length]));
+      });
+      group.add(im);
+    }
+  }
+
+  /** a reflective lake in an open area away from the road */
+  buildLake(group, frozen) {
+    const rnd = this.rnd;
+    for (let t = 0; t < 200; t++) {
+      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 600;
+      if (this.distToRoad(x, z) < 70) continue;
+      const shape = new THREE.Shape();
+      const R = 38 + rnd() * 20;
+      for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2, r = R * (0.75 + 0.25 * Math.sin(a * 3 + rnd())); k ? shape.lineTo(Math.cos(a) * r * 1.4, Math.sin(a) * r) : shape.moveTo(Math.cos(a) * r * 1.4, Math.sin(a) * r); }
+      const water = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24).rotateX(-Math.PI / 2),
+        new THREE.MeshPhysicalMaterial(frozen ? { color: 0xcfe3f2, roughness: 0.12, metalness: 0.1, clearcoat: 1 } : { color: 0x1d5b7a, roughness: 0.04, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02 }));
+      water.position.set(x, 0.02, z); water.receiveShadow = true;
+      group.add(water);
+      return;
+    }
   }
 
   buildBillboards(group) {

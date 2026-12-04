@@ -31,10 +31,15 @@ function equippedMap() {
 
 const api = {
   garage,
-  refreshCar() {
+  refreshCar(force = false) {
     const car = CAR_BY_ID[S.state.carId];
-    const sig = JSON.stringify([S.state.carId, S.state.paint, S.state.equipped]);
-    if (sig !== api._sig) { garage.setCar(car.body, S.state.paint, equippedMap()); api._sig = sig; }
+    const sig = JSON.stringify([S.state.carId, S.state.paint, S.state.livery, S.state.equipped]);
+    if (force || api.previewing || sig !== api._sig) { garage.setCar(car.body, S.state.paint, equippedMap(), S.liveryOf()); api._sig = sig; api.previewing = false; }
+  },
+  /** show a dealership car on the turntable (factory paint, no parts) */
+  previewCar(car) {
+    garage.setCar(car.body, car.defaultPaint, {}, car.livery !== 'none' ? { type: car.livery, num: 7 } : null);
+    api.previewing = true;
   },
   startRace(event) {
     clearUI();
@@ -42,7 +47,7 @@ const api = {
     const car = CAR_BY_ID[S.state.carId];
     document.body.classList.add('racing');
     garage.active = false;
-    race = new Race(renderer, event, { body: car.body, mass: car.mass, paint: S.state.paint, items: equippedMap(), stats: total, fx }, {
+    race = new Race(renderer, event, { body: car.body, mass: car.mass, livery: S.liveryOf(), paint: S.state.paint, items: equippedMap(), stats: total, fx }, {
       onFinish(result) {
         const rewards = S.computeRewards(event, result.place, race.cars.length);
         rewards.items.forEach(i => { i.isNew = true; });

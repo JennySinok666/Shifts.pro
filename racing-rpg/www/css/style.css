@@ -284,3 +284,36 @@ body.racing #ui { display: none; }
 .nitro-bar .nitro-min { position: absolute; top: -2px; bottom: -2px; left: 25%; width: 2px; background: #fff; box-shadow: 0 0 4px #fff; z-index: 1; }
 .nitro-bar.low div[data-nitro] { background: linear-gradient(90deg, #555, #8a8a8a); }
 .nitro-bar.low { border-color: #c33; }
+/* ---- shop tabs, parts shop, dealership, liveries ---- */
+.tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.tab { flex: 1; padding: 8px 4px; border-radius: 12px; background: #0005; border: 2px solid #fff2; font-weight: 800; color: #fffc; }
+.tab.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+.shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.shop-item { background: linear-gradient(#0003, color-mix(in srgb, var(--rc) 22%, #0006)); border: 2px solid var(--rc); border-radius: 12px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.si-name { font-weight: 900; font-size: 0.78rem; direction: ltr; line-height: 1.1; min-height: 2.2em; }
+.si-meta { font-size: 0.7rem; color: var(--muted); }
+.si-meta .up { color: #52d46a; font-weight: 900; }
+.shop-item .crate-price { width: 100%; }
+.exclusive-note { font-size: 0.72rem; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+.src-tag { margin-top: 4px; font-weight: 900; font-size: 0.78rem; color: #ffd36b; }
+.crate-list { grid-template-columns: repeat(2, 1fr); }
+.cls { font-style: normal; font-weight: 900; min-width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--cc); color: #111; margin-inline-end: 8px; }
+.car-row { justify-content: flex-start; gap: 4px; }
+.car-row > div { flex: 1; }
+.car-row.locked { opacity: 0.55; }
+.dealer-card { border: 3px solid var(--cc); border-radius: 14px; padding: 10px; margin-bottom: 10px; background: #0006; }
+.dc-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem; direction: ltr; }
+.dc-head .cls { background: var(--cc); }
+.dealer-card .bar-row em { font-style: normal; font-size: 0.75rem; width: 26px; text-align: center; }
+.dealer-card .btn { width: 100%; margin-top: 8px; }
+.dealer-card .owned { margin-top: 8px; text-align: center; font-weight: 900; color: #52d46a; }
+.liveries { display: flex; gap: 6px; flex-wrap: wrap; }
+.liv { padding: 6px 10px; border-radius: 10px; background: #0005; border: 2px solid #fff2; font-weight: 800; font-size: 0.8rem; }
+.liv.on { border-color: var(--accent); color: var(--accent); }
+/* analog speedometer */
+.hud-speed { width: 150px; height: 150px; bottom: 96px; }
+.hud-speed .gauge { position: absolute; inset: 0; width: 150px; height: 150px; }
+.hud-speed span { position: absolute; left: 0; right: 0; top: 92px; font-size: 1.5rem; z-index: 1; }
+.hud-speed small { position: absolute; left: 0; right: 0; top: 122px; font-size: 0.65rem; z-index: 1; }
+.hud-speed .nitro-bar { position: absolute; top: 154px; left: 5px; width: 140px; }
+@media (max-height: 420px) { .hud-speed { bottom: 108px; transform: scale(0.82); transform-origin: bottom right; } }

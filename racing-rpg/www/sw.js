@@ -1,4 +1,4 @@
-const CACHE = 'gearsaga-v3';
+const CACHE = 'gearsaga-v4';
 const FILES = ['./', 'index.html', 'css/style.css', 'icon.svg', 'manifest.webmanifest', 'vendor/three.min.js',
   'js/main.js', 'js/data.js', 'js/state.js', 'js/carModel.js', 'js/track.js', 'js/race.js', 'js/garage.js', 'js/ui.js', 'js/audio.js', 'js/look.js', 'js/geom.js', 'js/bodies.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

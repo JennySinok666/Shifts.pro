@@ -21,6 +21,8 @@ export const M = {
   steel: () => shared('steel', () => new THREE.MeshStandardMaterial({ color: 0x8b8f96, roughness: 0.45, metalness: 0.85 })),
   disc: () => shared('disc', () => new THREE.MeshStandardMaterial({ color: 0x75787e, roughness: 0.42, metalness: 0.85 })),
   glass: () => shared('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x0a0f15, roughness: 0.03, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 })),
+  // car windows: tinted and see-through so the interior shows, still reflective
+  tint: () => shared('tint', () => new THREE.MeshPhysicalMaterial({ color: 0x1b2633, roughness: 0.02, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.62, envMapIntensity: 1.6 })),
   well: () => shared('well', () => new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 1, side: THREE.DoubleSide })),
   fabric: () => shared('fabric', () => new THREE.MeshStandardMaterial({ color: 0x1d1e22, roughness: 0.95 })),
   carbon: () => shared('carbon', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: carbonTex(), roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 })),

@@ -63,3 +63,67 @@ export function archLiner(g, cz, cy, r, width) {
   const geo = new THREE.CylinderGeometry(r - 0.006, r - 0.006, width, 20, 1, true, 0, Math.PI).rotateZ(Math.PI / 2);
   g.add(mesh(geo, M.well(), 0, cy, cz));
 }
+
+/**
+ * Merge every mesh under `group` into one mesh per material (huge draw-call saving
+ * on mobile). Objects with userData.dynamic (and their children) are left alone.
+ */
+export function mergeStatic(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const victims = [];
+  const visit = (o) => {
+    for (const c of o.children) {
+      if (c.userData.dynamic) continue;
+      if (c.isMesh && !c.isSkinnedMesh) victims.push(c);
+      visit(c);
+    }
+  };
+  visit(group);
+  const m = new THREE.Matrix4(), nm = new THREE.Matrix3();
+  for (const mesh of victims) {
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    nm.getNormalMatrix(m);
+    const flip = m.determinant() < 0;
+    const g = mesh.geometry;
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+    const idx = g.index;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const groups = Array.isArray(mesh.material) && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+    for (const gr of groups) {
+      const mat = mats[gr.materialIndex];
+      if (!mat) continue;
+      let b = buckets.get(mat);
+      if (!b) { b = { p: [], n: [], u: [] }; buckets.set(mat, b); }
+      const v = new THREE.Vector3(), n = new THREE.Vector3();
+      const end = Math.min(gr.start + gr.count, idx ? idx.count : pos.count);
+      for (let t = gr.start; t + 2 < end + 0; t += 3) {
+        const tri = [t, t + 1, t + 2];
+        if (flip) tri.reverse();
+        for (const k of tri) {
+          const i = idx ? idx.getX(k) : k;
+          v.fromBufferAttribute(pos, i).applyMatrix4(m);
+          b.p.push(v.x, v.y, v.z);
+          if (nor) { n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); b.n.push(n.x, n.y, n.z); } else b.n.push(0, 1, 0);
+          if (uv) b.u.push(uv.getX(i), uv.getY(i)); else b.u.push(0, 0);
+        }
+      }
+    }
+  }
+  for (const o of victims) { o.parent.remove(o); o.geometry.dispose(); }
+  // drop now-empty helper groups
+  const prune = (o) => { for (const c of [...o.children]) { if (c.userData.dynamic) continue; prune(c); if (!c.isMesh && c.type === 'Group' && c.children.length === 0) o.remove(c); } };
+  prune(group);
+  for (const [mat, b] of buckets) {
+    if (!b.p.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    geo.computeBoundingSphere();
+    const mm = new THREE.Mesh(geo, mat);
+    mm.castShadow = !mat.transparent; mm.receiveShadow = true;
+    group.add(mm);
+  }
+}
