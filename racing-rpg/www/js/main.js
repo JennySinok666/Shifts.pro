@@ -40,9 +40,12 @@ const api = {
     const sig = JSON.stringify([S.state.carId, S.state.paint, S.state.livery, S.state.equipped]);
     if (force || api.previewing || sig !== api._sig) { garage.setCar(car.body, S.state.paint, equippedMap(), S.liveryOf()); api._sig = sig; api.previewing = false; }
   },
-  /** show a dealership car on the turntable (factory paint, no parts) */
+  /** show a dealership car on the turntable exactly as it will look once bought:
+   *  its paint & livery, your race number and the parts you have equipped */
   previewCar(car) {
-    garage.setCar(car.body, car.defaultPaint, {}, car.livery !== 'none' ? { type: car.livery, num: 7 } : null);
+    const paint = S.state.paints?.[car.id] || car.defaultPaint;
+    const liv = S.state.liveries?.[car.id] || car.livery || 'none';
+    garage.setCar(car.body, paint, equippedMap(), liv !== 'none' ? { type: liv, num: S.state.raceNum } : null);
     api.previewing = true;
   },
   startRace(event) {
@@ -59,7 +62,7 @@ const api = {
         endRace();
         showResults(event, result, rewards, levels);
       },
-      onQuit() { endRace(); showHub(null); toast('פרשת מהמירוץ'); },
+      onQuit() { endRace(); showHub(null); toast('You quit the race'); },
     });
     resize();
   },

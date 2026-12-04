@@ -45,10 +45,10 @@ function buildWheel(def, side, item, ud) {
   const R = def.wheelR * (item && item.brand === 'grizzly' ? 1.06 : 1);
   const w = def.tireW;
   const rr = R * (off ? 0.58 : 0.68);
-  // tire (lathe profile -> rounded sidewalls)
-  const pts = [[rr + 0.01, -w / 2], [R - 0.05, -w / 2], [R - 0.015, -w / 2 + 0.02], [R, -w / 2 + 0.06],
-    [R, w / 2 - 0.06], [R - 0.015, w / 2 - 0.02], [R - 0.05, w / 2], [rr + 0.01, w / 2]].map(([a, b]) => new THREE.Vector2(a, b));
-  spin.add(mesh(new THREE.LatheGeometry(pts, 40).rotateZ(Math.PI / 2), M.rubber()));
+  // tire (lathe profile -> bulging sidewalls, flat tread); UV v runs across the profile
+  const prof = [[rr + 0.005, -w / 2 + 0.03], [rr + 0.03, -w / 2], [R * 0.82, -w / 2 - 0.008], [R - 0.05, -w / 2 + 0.002], [R - 0.018, -w / 2 + 0.022], [R, -w / 2 + 0.06],
+    [R + 0.002, 0], [R, w / 2 - 0.06], [R - 0.018, w / 2 - 0.022], [R - 0.05, w / 2 - 0.002], [R * 0.82, w / 2 + 0.008], [rr + 0.03, w / 2], [rr + 0.005, w / 2 - 0.03]];
+  spin.add(mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 48).rotateZ(Math.PI / 2), off ? M.rubber() : M.tire()));
   if (off) {
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2;
@@ -58,8 +58,8 @@ function buildWheel(def, side, item, ud) {
       }
     }
   }
-  // rim barrel
-  spin.add(mesh(new THREE.CylinderGeometry(rr, rr, w * 0.86, 28, 1, true).rotateZ(Math.PI / 2), M.alu()));
+  // rim barrel (dark inside, so the spokes stand out) + polished outer lip
+  spin.add(mesh(new THREE.CylinderGeometry(rr, rr, w * 0.86, 28, 1, true).rotateZ(Math.PI / 2), M.rimInner()));
   // brake disc (spins) + caliper (static)
   spin.add(mesh(cylX(rr * 0.8, 0.03, 28), M.disc(), side * (w / 2 - 0.13), 0, 0));
   const b = item && BRAND_BY_ID[item.brand];
@@ -85,9 +85,24 @@ function buildWheel(def, side, item, ud) {
     face.add(mesh(cylX(r, 0.05, 20), mat, 0.005, 0, 0));
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; face.add(mesh(cylX(0.012, 0.03, 8), M.chrome(), 0.03, Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65)); }
   };
+  /** concave split-spoke design: spokes sweep from a recessed hub out to the lip */
+  const concave = (n, mat, width, split = 0) => {
+    for (let i = 0; i < n; i++) for (const p of split ? [-split / 2, split / 2] : [0]) {
+      const a = (i / n) * Math.PI * 2 + p;
+      const a2 = (i / n) * Math.PI * 2 + p * 1.6;
+      const inner = V(-0.06, Math.cos(a) * 0.08, Math.sin(a) * 0.08), outer = V(0.0, Math.cos(a2) * (rr - 0.03), Math.sin(a2) * (rr - 0.03));
+      const sp = beam(inner, outer, width, 0.028, mat);
+      sp.rotateZ(0); face.add(sp);
+      // spoke tapers wider at the lip
+      face.add(beam(outer.clone().lerp(inner, 0.25), outer, width * 1.5, 0.022, mat));
+    }
+    face.add(mesh(cylX(0.1, 0.04, 24), mat, -0.06, 0, 0)); // recessed hub face
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; face.add(mesh(cylX(0.014, 0.05, 6), M.chrome(), -0.035, Math.cos(a) * 0.06, Math.sin(a) * 0.06)); }
+    face.add(mesh(cylX(0.035, 0.03, 16), M.gunmetal(), -0.025, 0, 0)); // centre cap
+  };
   const lip = mat => face.add(mesh(new THREE.TorusGeometry(rr - 0.012, 0.018, 8, 36).rotateY(Math.PI / 2), mat, 0.0, 0, 0));
   const style = b ? (b.look ?? b.style) : -1;
-  if (style === -1) { spokes(5, M.alu(), 0.07); hub(M.alu()); lip(M.alu()); }
+  if (style === -1) { concave(5, M.alu(), 0.05, 0.12); lip(M.alu()); }
   else if (style === 0) { spokes(5, M.gunmetal(), 0.035, 0.03, 0, 0.11); hub(M.gunmetal()); lip(M.chrome()); }
   else if (style === 1) {
     spokes(12, M.alu(), 0.025, 0.025); hub(M.alu());

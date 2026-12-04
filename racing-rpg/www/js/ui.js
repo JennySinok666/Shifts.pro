@@ -23,7 +23,7 @@ let selectIdx = 0;
 let shopTab = 'parts';
 let dealerSel = null;
 const CLS_COLOR = { D: '#9aa4ae', C: '#52d46a', B: '#3fa2ff', A: '#b86bff', S: '#ff9a1f' };
-const SOURCE_TAG = { crate: '🎁 רק בתיבות', race: '🏆 רק בזכייה במירוצים' };
+const SOURCE_TAG = { crate: '🎁 Crates only', race: '🏆 Race wins only' };
 
 export function initUI(appApi) {
   app = appApi;
@@ -32,56 +32,59 @@ export function initUI(appApi) {
 }
 
 const RARITY = id => RARITIES[RARITY_INDEX[id]];
-const statLine = (k, v, diff) => `<span class="stat"><i>${STATS[k].icon}</i>${v >= 0 ? '+' : ''}${v} ${STATS[k].he}${diff ? ` <em class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</em>` : ''}</span>`;
+const statLine = (k, v, diff) => `<span class="stat"><i>${STATS[k].icon}</i>${v >= 0 ? '+' : ''}${v} ${STATS[k].label}${diff ? ` <em class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</em>` : ''}</span>`;
 
 const FX_TEXT = {
-  topSpeedPct: v => `+${v}% מהירות מרבית`,
-  launch: () => 'זינוק טורבו בתחילת מירוץ',
-  offroadResist: v => `-${Math.min(100, v)}% האטה מחוץ לכביש`,
-  driftNitro: v => `דריפט ממלא ניטרו (x${v})`,
-  nitroPowerPct: v => `+${v}% עוצמת ניטרו`,
-  nitroRegen: () => 'ניטרו מתמלא עם הזמן',
-  coinPct: v => `+${v}% מטבעות`,
+  topSpeedPct: v => `+${v}% top speed`,
+  launch: () => 'Turbo launch at the start',
+  offroadResist: v => `-${Math.min(100, v)}% off-road slowdown`,
+  driftNitro: v => `Drifting refills nitro (x${v})`,
+  nitroPowerPct: v => `+${v}% nitro power`,
+  nitroRegen: () => 'Nitro recharges over time',
+  coinPct: v => `+${v}% coins`,
   xpPct: v => `+${v}% XP`,
-  extraLoot: v => `+${v} פריט שלל בכל מירוץ`,
-  lootChance: v => `+${v}% סיכוי לשלל נוסף`,
-  bumpResist: () => 'עמידות להתנגשויות',
-  wallResist: () => 'קירות כמעט לא מאטים',
-  slipstream: v => `סליפסטרים (x${v})`,
-  lapRefill: () => 'ניטרו מלא בכל הקפה',
-  goldenTouch: () => 'ניצחון = פריט נדיר+',
-  nitroMin: v => `ניטרו נדלק מחדש כבר ב-${Math.max(5, 25 - v)}%`,
+  extraLoot: v => `+${v} loot item every race`,
+  lootChance: v => `+${v}% extra loot chance`,
+  bumpResist: () => 'Collision resistant',
+  wallResist: () => 'Walls barely slow you',
+  slipstream: v => `Slipstream (x${v})`,
+  lapRefill: () => 'Full nitro every lap',
+  goldenTouch: () => 'Win = rare+ item',
+  nitroMin: v => `Nitro re-arms at just ${Math.max(5, 25 - v)}%`,
 };
+
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
 
 // ---------------- Car select ----------------
 export function showSelect() {
   panel = null;
   const starters = CARS.filter(c => c.starter);
   const c = starters[selectIdx];
-  app.garage.setCar(c.body, c.defaultPaint, {}, c.livery !== 'none' ? { type: c.livery, num: 7 } : null);
+  const gift = S.starterGift();
+  app.garage.setCar(c.body, c.defaultPaint, { wheels: gift.wheels, spoiler: gift.spoiler }, c.livery !== 'none' ? { type: c.livery, num: gift.raceNum } : null);
   app.garage.setShift('select');
   const max = 50;
   ui().innerHTML = `
     <div class="select-screen">
       <div class="logo">GEAR<span>SAGA</span></div>
-      <div class="tagline">RPG של מירוצים — בחר את רכב הפתיחה שלך. עוד ${CARS.length - starters.length} רכבים נפתחים בסוכנות ככל שתעלה רמות</div>
+      <div class="tagline">Racing RPG — pick your starter car. ${CARS.length - starters.length} more cars unlock at the dealership as you level up</div>
       <div class="car-cards">
         ${starters.map((car, i) => `
           <button class="car-card ${i === selectIdx ? 'sel' : ''}" data-car="${i}">
             <div class="cc-name" style="color:${car.defaultPaint}">${car.name}</div>
-            <div class="cc-real">בהשראת ${car.real}</div>
-            <div class="cc-desc">${car.he}</div>
-            ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].he}</span><div class="bar"><div style="width:${(car.base[k] / max) * 100}%"></div></div></div>`).join('')}
+            <div class="cc-real">Inspired by ${car.real}</div>
+            <div class="cc-desc">${car.label}</div>
+            ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].label}</span><div class="bar"><div style="width:${(car.base[k] / max) * 100}%"></div></div></div>`).join('')}
           </button>`).join('')}
       </div>
-      <button class="btn big glow" data-start>🏁 בחר את ${c.name} והתחל</button>
+      <button class="btn big glow" data-start>🏁 Start with the ${c.name}</button>
     </div>`;
   ui().querySelectorAll('[data-car]').forEach(b => b.onclick = () => { selectIdx = +b.dataset.car; sfx('click'); showSelect(); });
   $('[data-start]').onclick = () => {
     S.newGame(starters[selectIdx].id);
     sfx('levelup');
     showHub();
-    toast('ברוך הבא! קיבלת 2 חלקי מתנה ונקודת כישור 🎁');
+    toast('Welcome! You got 2 gift parts and a skill point 🎁');
   };
 }
 
@@ -102,17 +105,17 @@ export function showHub(openPanel = panel) {
       </div>
       <div class="coins">🪙 ${st.coins.toLocaleString()}</div>
       <div class="power">💪 ${Math.round(power)}</div>
-      <button class="icon-btn gfx-btn" data-gfx title="איכות גרפיקה">⚙️<small>${QUALITIES[gfx.quality]}</small></button>
+      <button class="icon-btn gfx-btn" data-gfx title="Graphics quality">⚙️<small>${QUALITIES[gfx.quality]}</small></button>
       <button class="icon-btn" data-mute>${isMuted() ? '🔇' : '🔊'}</button>
     </div>
     ${panel ? `<div class="panel" data-panel>${renderPanel(panel)}</div>` : `
       <div class="hub-hint">
         <div class="car-title">${CAR_BY_ID[st.carId].name}</div>
         <div class="mini-stats">${STAT_KEYS.map(k => `<span>${STATS[k].icon} ${Math.round(total[k])}</span>`).join('')}</div>
-        <button class="btn big glow" data-nav="race">🏁 למירוץ!</button>
+        <button class="btn big glow" data-nav="race">🏁 Race!</button>
       </div>`}
     <nav class="bottomnav">
-      ${[['race', '🏁', 'מירוצים'], ['parts', '🧰', 'חלקים'], ['skills', '🌳', 'כישורים'], ['shop', '🛒', 'חנות'], ['car', '🚗', 'הרכב']].map(([id, ic, he]) => `
+      ${[['race', '🏁', 'Races'], ['parts', '🧰', 'Parts'], ['skills', '🌳', 'Skills'], ['shop', '🛒', 'Shop'], ['car', '🚗', 'Car']].map(([id, ic, he]) => `
         <button class="nav-btn ${panel === id ? 'on' : ''}" data-nav="${id}">
           <span class="ic">${ic}</span><span>${he}</span>
           ${id === 'skills' && st.skillPoints > 0 ? `<i class="badge">${st.skillPoints}</i>` : ''}
@@ -159,7 +162,7 @@ function bindPanel(p) {
   // events
   p.querySelectorAll('[data-event]').forEach(b => b.onclick = () => {
     const ev = EVENTS.find(e => e.id === b.dataset.event);
-    if (ev.level > S.state.level + 1) { sfx('error'); toast(`נדרשת רמה ${ev.level - 1}`); return; }
+    if (ev.level > S.state.level + 1) { sfx('error'); toast(`Requires level ${ev.level - 1}`); return; }
     sfx('click');
     app.startRace(ev);
   });
@@ -170,10 +173,10 @@ function bindPanel(p) {
   if (bulk) bulk.onclick = () => {
     const eq = new Set(Object.values(S.state.equipped));
     const junk = S.state.inventory.filter(i => !eq.has(i.id) && RARITY_INDEX[i.rarity] <= 1);
-    if (!junk.length) { toast('אין חלקים רגילים/לא שכיחים לפירוק'); return; }
+    if (!junk.length) { toast('No common/uncommon parts to salvage'); return; }
     let coins = 0;
     junk.forEach(i => { coins += S.salvageValue(i); S.salvage(i); });
-    sfx('loot'); toast(`פורקו ${junk.length} חלקים: +${coins} 🪙`);
+    sfx('loot'); toast(`Salvaged ${junk.length} parts: +${coins} 🪙`);
     showHub('parts');
   };
   const seen = p.querySelector('[data-mark-seen]');
@@ -187,8 +190,8 @@ function bindPanel(p) {
   const rs = p.querySelector('[data-respec]');
   if (rs) rs.onclick = () => {
     const cost = S.respecCost();
-    if (S.state.coins < cost) { sfx('error'); toast('אין מספיק מטבעות'); return; }
-    confirmModal(`לאפס את כל הכישורים תמורת ${cost} 🪙?`, () => { S.state.coins -= cost; S.respecSkills(); showHub('skills'); });
+    if (S.state.coins < cost) { sfx('error'); toast('Not enough coins'); return; }
+    confirmModal(`Reset all skills for ${cost} 🪙?`, () => { S.state.coins -= cost; S.respecSkills(); showHub('skills'); });
   };
   // shop
   p.querySelectorAll('[data-shoptab]').forEach(b => b.onclick = () => {
@@ -203,18 +206,18 @@ function bindPanel(p) {
     const price = S.shopPrice(it);
     modal(`${itemDetailHtml(it)}
       <div class="modal-actions">
-        <button class="btn glow" data-buy ${S.state.coins < price ? 'disabled' : ''}>קנה ב-🪙 ${price.toLocaleString()}</button>
-        <button class="btn ghost" data-mclose>סגור</button>
+        <button class="btn glow" data-buy ${S.state.coins < price ? 'disabled' : ''}>Buy for 🪙 ${price.toLocaleString()}</button>
+        <button class="btn ghost" data-mclose>Close</button>
       </div>`, m => {
       m.querySelector('[data-buy]').onclick = () => {
         const got = S.buyShopItem(it.id);
-        if (!got) { sfx('error'); toast('אין מספיק מטבעות'); return; }
-        sfx('loot'); closeModal(); toast(`✅ ${got.name} נוסף לחלקים שלך`); showHub('shop');
+        if (!got) { sfx('error'); toast('Not enough coins'); return; }
+        sfx('loot'); closeModal(); toast(`✅ ${got.name} added to your parts`); showHub('shop');
       };
     });
   });
   const rr = p.querySelector('[data-reroll]');
-  if (rr) rr.onclick = () => { if (S.rerollShop()) { sfx('loot'); showHub('shop'); } else { sfx('error'); toast('אין מספיק מטבעות'); } };
+  if (rr) rr.onclick = () => { if (S.rerollShop()) { sfx('loot'); showHub('shop'); } else { sfx('error'); toast('Not enough coins'); } };
   p.querySelectorAll('[data-dealer]').forEach(b => b.onclick = () => {
     const car = CAR_BY_ID[b.dataset.dealer];
     sfx('click');
@@ -225,20 +228,20 @@ function bindPanel(p) {
   const buyCarBtn = p.querySelector('[data-buycar]');
   if (buyCarBtn) buyCarBtn.onclick = () => {
     const car = CAR_BY_ID[buyCarBtn.dataset.buycar];
-    if (!S.carUnlocked(car)) { sfx('error'); toast(`🔒 נפתח ברמה ${car.unlock}`); return; }
+    if (!S.carUnlocked(car)) { sfx('error'); toast(`🔒 Unlocks at level ${car.unlock}`); return; }
     const price = S.carPrice(car);
-    if (S.state.coins < price) { sfx('error'); toast(`צריך ${price.toLocaleString()} 🪙`); return; }
-    confirmModal(`לקנות את ${car.name} תמורת ${price.toLocaleString()} מטבעות?`, () => {
-      S.buyCar(car); sfx('levelup'); dealerSel = null; app.refreshCar(true); showHub('car'); toast(`🚗 ${car.name} נוסף למוסך!`);
+    if (S.state.coins < price) { sfx('error'); toast(`You need ${price.toLocaleString()} 🪙`); return; }
+    confirmModal(`Buy the ${car.name} for ${price.toLocaleString()} coins?`, () => {
+      S.buyCar(car); sfx('levelup'); dealerSel = null; app.refreshCar(true); showHub('car'); toast(`🚗 ${car.name} added to your garage!`);
     });
   };
   p.querySelectorAll('[data-crate]').forEach(b => b.onclick = () => {
     const crate = CRATES.find(c => c.id === b.dataset.crate);
     const item = S.buyCrate(crate);
-    if (!item) { sfx('error'); toast('אין מספיק מטבעות'); return; }
+    if (!item) { sfx('error'); toast('Not enough coins'); return; }
     item.isNew = true; S.save();
     showHub('shop');
-    revealModal([item], 'נפתח ארגז!');
+    revealModal([item], 'Crate opened!');
   });
   // car
   p.querySelectorAll('[data-car-id]').forEach(b => b.onclick = () => {
@@ -251,14 +254,14 @@ function bindPanel(p) {
   p.querySelectorAll('[data-livery]').forEach(b => b.onclick = () => { S.state.livery = b.dataset.livery; S.save(); sfx('equip'); showHub('car'); });
   p.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { S.state.paint = b.dataset.paint; S.save(); sfx('equip'); showHub('car'); });
   const reset = p.querySelector('[data-reset]');
-  if (reset) reset.onclick = () => confirmModal('למחוק את כל ההתקדמות ולהתחיל מחדש?', () => { S.resetSave(); showSelect(); });
+  if (reset) reset.onclick = () => confirmModal('Delete all progress and start over?', () => { S.resetSave(); showSelect(); });
 }
 
 function skillBlockReason(sk) {
   const r = S.state.skills[sk.id] || 0;
-  if (r >= sk.max) return 'הכישור בדרגה מקסימלית';
-  if (sk.req && (S.state.skills[sk.req[0]] || 0) < sk.req[1]) return `דרוש: ${SKILL_BY_ID[sk.req[0]].he} דרגה ${sk.req[1]}`;
-  if (S.state.skillPoints <= 0) return 'אין נקודות כישור — עלה רמה במירוצים';
+  if (r >= sk.max) return 'Skill is at max rank';
+  if (sk.req && (S.state.skills[sk.req[0]] || 0) < sk.req[1]) return `Requires: ${SKILL_BY_ID[sk.req[0]].label} rank ${sk.req[1]}`;
+  if (S.state.skillPoints <= 0) return 'No skill points — level up by racing';
   return '';
 }
 
@@ -266,7 +269,7 @@ function skillBlockReason(sk) {
 function renderEvents() {
   const lvl = S.state.level;
   return `
-    <div class="panel-head"><h2>🏁 אירועי מירוץ</h2><button class="icon-btn" data-close>✕</button></div>
+    <div class="panel-head"><h2>🏁 Race events</h2><button class="icon-btn" data-close>✕</button></div>
     <div class="event-list">
       ${EVENTS.map(ev => {
         const locked = ev.level > lvl + 1;
@@ -275,10 +278,10 @@ function renderEvents() {
         return `<button class="event-card ${locked ? 'locked' : ''}" data-event="${ev.id}" style="--sky1:${th.sky[0]};--sky2:${th.sky[1]}">
           <div class="ev-main">
             <div class="ev-name">${ev.name}</div>
-            <div class="ev-meta">${th.he} · ${ev.laps} הקפות · ${ev.opponents} יריבים</div>
+            <div class="ev-meta">${th.label} · ${ev.laps} laps · ${ev.opponents} rivals</div>
           </div>
           <div class="ev-side">
-            <div class="ev-lvl">${locked ? '🔒 ' : ''}רמה ${ev.level}</div>
+            <div class="ev-lvl">${locked ? '🔒 ' : ''}Level ${ev.level}</div>
             <div class="ev-best">${best ? ['', '🥇', '🥈', '🥉'][best] || `#${best}` : ''}</div>
           </div>
         </button>`;
@@ -299,15 +302,15 @@ function renderParts() {
   list.sort((a, b) => (eqIds.has(b.id) - eqIds.has(a.id)) || (RARITY_INDEX[b.rarity] - RARITY_INDEX[a.rarity]) || (S.itemPower(b) - S.itemPower(a)));
   const counts = S.brandCounts();
   return `
-    <div class="panel-head" data-mark-seen><h2>🧰 חלקים <small>(${st.inventory.length})</small></h2><button class="icon-btn" data-close>✕</button></div>
+    <div class="panel-head" data-mark-seen><h2>🧰 Parts <small>(${st.inventory.length})</small></h2><button class="icon-btn" data-close>✕</button></div>
     <div class="slot-row">
       ${SLOTS.map(s => {
         const it = st.equipped[s.id] && S.getItem(st.equipped[s.id]);
         return `<button class="slot-tile ${partsFilter === s.id ? 'on' : ''}" data-filter="${s.id}" ${it ? `style="--rc:${RARITY(it.rarity).color}"` : ''}>
-          <span class="ic">${s.icon}</span><span class="nm">${s.he}</span>${it ? `<i class="dot" style="background:${BRAND_BY_ID[it.brand].color}"></i>` : '<i class="empty">ריק</i>'}
+          <span class="ic">${s.icon}</span><span class="nm">${s.label}</span>${it ? `<i class="dot" style="background:${BRAND_BY_ID[it.brand].color}"></i>` : '<i class="empty">empty</i>'}
         </button>`;
       }).join('')}
-      <button class="slot-tile ${partsFilter === 'all' ? 'on' : ''}" data-filter="all"><span class="ic">📦</span><span class="nm">הכל</span></button>
+      <button class="slot-tile ${partsFilter === 'all' ? 'on' : ''}" data-filter="all"><span class="ic">📦</span><span class="nm">All</span></button>
     </div>
     ${Object.keys(counts).length ? `<div class="set-strip">${Object.entries(counts).map(([b, n]) => {
       const br = BRAND_BY_ID[b];
@@ -321,14 +324,14 @@ function renderParts() {
         return `<button class="item-row ${isEq ? 'equipped' : ''}" data-item="${it.id}">
           ${itemIcon(it)}
           <div class="ir-body">
-            <div class="ir-name" style="color:${RARITY(it.rarity).color}">${esc(it.name)} ${it.isNew ? '<b class="new">חדש</b>' : ''}</div>
-            <div class="ir-meta">${RARITY(it.rarity).he} · ${BRAND_BY_ID[it.brand].name} · Lv${it.level}</div>
+            <div class="ir-name" style="color:${RARITY(it.rarity).color}">${esc(it.name)} ${it.isNew ? '<b class="new">NEW</b>' : ''}</div>
+            <div class="ir-meta">${RARITY(it.rarity).label} · ${BRAND_BY_ID[it.brand].name} · Lv${it.level}</div>
           </div>
-          <div class="ir-power">${isEq ? '<span class="eq">מותקן</span>' : diff ? `<span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</span>` : ''}<b>${S.itemPower(it)}</b></div>
+          <div class="ir-power">${isEq ? '<span class="eq">Equipped</span>' : diff ? `<span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</span>` : ''}<b>${S.itemPower(it)}</b></div>
         </button>`;
-      }).join('') : '<div class="empty-list">אין חלקים כאן עדיין. נצח במירוצים או פתח ארגזים!</div>'}
+      }).join('') : '<div class="empty-list">No parts here yet. Win races or open crates!</div>'}
     </div>
-    <button class="btn ghost small" data-salvage-commons>♻️ פרק את כל הרגילים/לא שכיחים שאינם מותקנים</button>`;
+    <button class="btn ghost small" data-salvage-commons>♻️ Salvage all unequipped common/uncommon parts</button>`;
 }
 
 function itemDetailHtml(it, showCompare = true) {
@@ -343,15 +346,15 @@ function itemDetailHtml(it, showCompare = true) {
     <div class="item-card r-${it.rarity}" style="--rc:${r.color};--bc:${br.color}">
       <div class="ic-top">${itemIcon(it)}<div>
         <div class="ic-name">${esc(it.name)}</div>
-        <div class="ic-rar" style="color:${r.color}">${r.he} (${r.en}) · ${SLOT_BY_ID[it.slot].he} · Lv${it.level}</div>
+        <div class="ic-rar" style="color:${r.color}">${r.label} · ${SLOT_BY_ID[it.slot].label} · Lv${it.level}</div>
       </div></div>
       <div class="ic-stats">${[...keys].map(k => statLine(k, it.stats[k] || 0, cmp ? (it.stats[k] || 0) - (cmp.stats[k] || 0) : 0)).join('')}</div>
       <div class="ic-set" style="--bc:${br.color}">
-        <div class="set-name">סט ${br.name} <small>— ${br.he}</small> <span>(${have} מותקנים)</span></div>
+        <div class="set-name">${br.name} set <small>— ${br.label}</small> <span>(${have} equipped)</span></div>
         ${SOURCE_TAG[br.source] ? `<div class="src-tag">${SOURCE_TAG[br.source]}</div>` : ''}
         ${br.bonuses.map((b, i) => `<div class="set-bonus ${have >= SET_THRESHOLDS[i] ? 'on' : ''}">(${SET_THRESHOLDS[i]}) ${b.text}</div>`).join('')}
       </div>
-      ${cmp ? `<div class="ic-cmp">בהשוואה ל: <span style="color:${RARITY(cmp.rarity).color}">${esc(cmp.name)}</span></div>` : ''}
+      ${cmp ? `<div class="ic-cmp">Compared to: <span style="color:${RARITY(cmp.rarity).color}">${esc(cmp.name)}</span></div>` : ''}
     </div>`;
 }
 
@@ -362,9 +365,9 @@ function showItem(it) {
   modal(`
     ${itemDetailHtml(it)}
     <div class="modal-actions">
-      ${isEq ? '<button class="btn ghost" data-unequip>הסר</button>' : '<button class="btn glow" data-equip>התקן על הרכב</button>'}
-      <button class="btn danger" data-salvage>♻️ פרק (+${S.salvageValue(it)} 🪙)</button>
-      <button class="btn ghost" data-mclose>סגור</button>
+      ${isEq ? '<button class="btn ghost" data-unequip>Unequip</button>' : '<button class="btn glow" data-equip>Equip</button>'}
+      <button class="btn danger" data-salvage>♻️ Salvage (+${S.salvageValue(it)} 🪙)</button>
+      <button class="btn ghost" data-mclose>Close</button>
     </div>`, m => {
     const eq = m.querySelector('[data-equip]');
     if (eq) eq.onclick = () => { S.equip(it); sfx('equip'); closeModal(); showHub('parts'); };
@@ -372,7 +375,7 @@ function showItem(it) {
     if (un) un.onclick = () => { S.unequip(it.slot); sfx('click'); closeModal(); showHub('parts'); };
     m.querySelector('[data-salvage]').onclick = () => {
       const doIt = () => { const v = S.salvageValue(it); S.salvage(it); sfx('loot'); toast(`+${v} 🪙`); closeModal(); showHub('parts'); };
-      if (RARITY_INDEX[it.rarity] >= 3 || isEq) confirmModal(`לפרק את ${it.name}?`, doIt); else doIt();
+      if (RARITY_INDEX[it.rarity] >= 3 || isEq) confirmModal(`Salvage ${it.name}?`, doIt); else doIt();
     };
   });
 }
@@ -381,33 +384,33 @@ function showItem(it) {
 function renderSkills() {
   const st = S.state;
   return `
-    <div class="panel-head"><h2>🌳 עץ כישורים <span class="sp">נקודות: <b>${st.skillPoints}</b></span></h2><button class="icon-btn" data-close>✕</button></div>
+    <div class="panel-head"><h2>🌳 Skill tree <span class="sp">Points: <b>${st.skillPoints}</b></span></h2><button class="icon-btn" data-close>✕</button></div>
     <div class="skill-tree">
       ${SKILL_BRANCHES.map(br => `
         <div class="branch" style="--brc:${br.color}">
-          <div class="branch-title">${br.he}</div>
+          <div class="branch-title">${br.label}</div>
           ${SKILLS.filter(s => s.branch === br.id).map((sk, i) => {
             const r = st.skills[sk.id] || 0;
             const reqOk = !sk.req || (st.skills[sk.req[0]] || 0) >= sk.req[1];
             const cls = r >= sk.max ? 'maxed' : !reqOk ? 'locked' : S.canLearn(sk) ? 'avail' : r > 0 ? 'some' : 'idle';
             return `${i ? `<div class="link ${reqOk ? 'on' : ''}"></div>` : ''}
               <button class="skill ${cls}" data-skill="${sk.id}">
-                <div class="sk-name">${sk.he}</div>
+                <div class="sk-name">${sk.label}</div>
                 <div class="sk-pips">${Array.from({ length: sk.max }, (_, j) => `<i class="${j < r ? 'on' : ''}"></i>`).join('')}</div>
                 <div class="sk-desc">${sk.desc}</div>
-                ${sk.req && !reqOk ? `<div class="sk-req">🔒 ${SKILL_BY_ID[sk.req[0]].he} ${sk.req[1]}</div>` : ''}
+                ${sk.req && !reqOk ? `<div class="sk-req">🔒 ${SKILL_BY_ID[sk.req[0]].label} ${sk.req[1]}</div>` : ''}
               </button>`;
           }).join('')}
         </div>`).join('')}
     </div>
-    <button class="btn ghost small" data-respec>↺ איפוס כישורים (${S.respecCost()} 🪙)</button>`;
+    <button class="btn ghost small" data-respec>↺ Reset skills (${S.respecCost()} 🪙)</button>`;
 }
 
 // ---------------- Shop ----------------
 function renderShop() {
-  const tabs = [['parts', '🔧 חלקים'], ['crates', '📦 תיבות'], ['cars', '🚗 סוכנות רכבים']];
+  const tabs = [['parts', '🔧 Parts'], ['crates', '📦 Crates'], ['cars', '🚗 Dealership']];
   return `
-    <div class="panel-head"><h2>🛒 חנות</h2><button class="icon-btn" data-close>✕</button></div>
+    <div class="panel-head"><h2>🛒 Shop</h2><button class="icon-btn" data-close>✕</button></div>
     <div class="tabs">${tabs.map(([id, he]) => `<button class="tab ${shopTab === id ? 'on' : ''}" data-shoptab="${id}">${he}</button>`).join('')}</div>
     ${shopTab === 'parts' ? renderShopParts() : shopTab === 'crates' ? renderCrates() : renderDealer()}`;
 }
@@ -415,8 +418,8 @@ function renderShop() {
 function renderShopParts() {
   const items = S.shopStock();
   return `
-    <p class="muted">חלקים ספציפיים עד רמת <b style="color:${RARITIES[2].color}">נדיר</b>. המלאי מתחלף אחרי כל מירוץ.
-      חלקים <b style="color:${RARITIES[3].color}">אפיים</b> ו<b style="color:${RARITIES[4].color}">אגדיים</b> מגיעים רק מתיבות וממירוצים.</p>
+    <p class="muted">Specific parts up to <b style="color:${RARITIES[2].color}">Rare</b>. Stock changes after every race.
+      <b style="color:${RARITIES[3].color}">Epic</b> and <b style="color:${RARITIES[4].color}">Legendary</b> parts only come from crates and races.</p>
     <div class="shop-grid">
       ${items.length ? items.map(it => {
         const price = S.shopPrice(it);
@@ -425,12 +428,12 @@ function renderShopParts() {
         return `<button class="shop-item" data-shopitem="${it.id}" style="--rc:${RARITY(it.rarity).color}">
           ${itemIcon(it)}
           <div class="si-name" style="color:${RARITY(it.rarity).color}">${esc(it.name)}</div>
-          <div class="si-meta">${SLOT_BY_ID[it.slot].he} · Lv${it.level} ${diff > 0 ? `<span class="up">▲${diff}</span>` : ''}</div>
+          <div class="si-meta">${SLOT_BY_ID[it.slot].label} · Lv${it.level} ${diff > 0 ? `<span class="up">▲${diff}</span>` : ''}</div>
           <div class="crate-price ${S.state.coins < price ? 'no' : ''}">🪙 ${price.toLocaleString()}</div>
         </button>`;
-      }).join('') : '<div class="empty-list">נגמר המלאי! חזור אחרי המירוץ הבא.</div>'}
+      }).join('') : '<div class="empty-list">Sold out! Come back after the next race.</div>'}
     </div>
-    <button class="btn ghost small" data-reroll>🔄 רענן מלאי (${S.rerollCost()} 🪙)</button>
+    <button class="btn ghost small" data-reroll>🔄 Restock (${S.rerollCost()} 🪙)</button>
     <div class="exclusive-note">
       <span style="color:${BRAND_BY_ID.phantom.color}">◆ Phantom Labs</span> — ${SOURCE_TAG.crate} ·
       <span style="color:${BRAND_BY_ID.apex.accent}">◆ Apex Champions</span> — ${SOURCE_TAG.race}
@@ -440,40 +443,40 @@ function renderShopParts() {
 function renderCrates() {
   const { total } = S.computeStats();
   return `
-    <p class="muted">הפריטים מותאמים לרמה שלך (${S.state.level}). המזל שלך (${Math.round(total.luck)} 🍀) משפר את הסיכוי לפריטים נדירים.</p>
+    <p class="muted">Items match your level (${S.state.level}). Your luck (${Math.round(total.luck)} 🍀) improves the odds of rare items.</p>
     <div class="crate-list">
       ${CRATES.map(c => `
         <button class="crate" data-crate="${c.id}" style="--cc:${c.color}">
           <div class="crate-box">${c.id === 'phantom' ? '🔮' : c.id === 'legendary' ? '👑' : '📦'}</div>
-          <div class="crate-name">${c.he}</div>
-          <div class="crate-odds">${c.minRarity ? `מינימום: <b style="color:${RARITIES[c.minRarity].color}">${RARITIES[c.minRarity].he}</b>` : 'כל הנדירויות'}
-            <br><span style="color:${BRAND_BY_ID.phantom.color}">${c.phantom >= 1 ? 'חלק Phantom מובטח' : `${Math.round(c.phantom * 100)}% Phantom`}</span></div>
+          <div class="crate-name">${c.label}</div>
+          <div class="crate-odds">${c.minRarity ? `Minimum: <b style="color:${RARITIES[c.minRarity].color}">${RARITIES[c.minRarity].label}</b>` : 'All rarities'}
+            <br><span style="color:${BRAND_BY_ID.phantom.color}">${c.phantom >= 1 ? 'Guaranteed Phantom part' : `${Math.round(c.phantom * 100)}% Phantom`}</span></div>
           <div class="crate-price ${S.state.coins < c.price ? 'no' : ''}">🪙 ${c.price.toLocaleString()}</div>
         </button>`).join('')}
     </div>
-    <div class="rarity-legend">${RARITIES.map(r => `<span style="color:${r.color}">● ${r.he}</span>`).join('')}</div>`;
+    <div class="rarity-legend">${RARITIES.map(r => `<span style="color:${r.color}">● ${r.label}</span>`).join('')}</div>`;
 }
 
 function renderDealer() {
   const st = S.state, max = 70;
   const sel = dealerSel && CAR_BY_ID[dealerSel];
   return `
-    <p class="muted">רכבים חדשים נפתחים לקנייה כשאתה עולה רמות. לחץ על רכב כדי לראות אותו.</p>
+    <p class="muted">New cars unlock for purchase as you level up. Tap a car to preview it.</p>
     ${sel ? `<div class="dealer-card" style="--cc:${CLS_COLOR[sel.cls]}">
       <div class="dc-head"><b>${sel.name}</b><i class="cls">${sel.cls}</i></div>
-      <div class="cc-real">בהשראת ${sel.real}</div>
-      <div class="cc-desc">${sel.he}</div>
-      ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].he}</span><div class="bar"><div style="width:${(sel.base[k] / max) * 100}%"></div></div><em>${sel.base[k]}</em></div>`).join('')}
-      ${st.ownedCars.includes(sel.id) ? '<div class="owned">✔ ברשותך</div>'
-        : S.carUnlocked(sel) ? `<button class="btn glow" data-buycar="${sel.id}">קנה ב-🪙 ${S.carPrice(sel).toLocaleString()}</button>`
-        : `<button class="btn ghost" data-buycar="${sel.id}">🔒 נפתח ברמה ${sel.unlock}</button>`}
+      <div class="cc-real">Inspired by ${sel.real}</div>
+      <div class="cc-desc">${sel.label}</div>
+      ${STAT_KEYS.map(k => `<div class="bar-row"><span>${STATS[k].icon} ${STATS[k].label}</span><div class="bar"><div style="width:${(sel.base[k] / max) * 100}%"></div></div><em>${sel.base[k]}</em></div>`).join('')}
+      ${st.ownedCars.includes(sel.id) ? '<div class="owned">✔ Owned</div>'
+        : S.carUnlocked(sel) ? `<button class="btn glow" data-buycar="${sel.id}">Buy for 🪙 ${S.carPrice(sel).toLocaleString()}</button>`
+        : `<button class="btn ghost" data-buycar="${sel.id}">🔒 Unlocks at level ${sel.unlock}</button>`}
     </div>` : ''}
     <div class="car-list">${CARS.map(car => {
       const owned = st.ownedCars.includes(car.id), open = S.carUnlocked(car);
       return `<button class="car-row ${dealerSel === car.id ? 'cur' : ''} ${open ? '' : 'locked'}" data-dealer="${car.id}">
         <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls}</i>
         <div><b>${car.name}</b><small>${car.real}</small></div>
-        <span>${owned ? '✔' : open ? `🪙 ${car.price.toLocaleString()}` : `🔒 רמה ${car.unlock}`}</span>
+        <span>${owned ? '✔' : open ? `🪙 ${car.price.toLocaleString()}` : `🔒 Lv ${car.unlock}`}</span>
       </button>`;
     }).join('')}</div>`;
 }
@@ -486,34 +489,34 @@ function renderCarPanel() {
   return `
     <div class="panel-head"><h2>🚗 ${CAR_BY_ID[st.carId].name}</h2><button class="icon-btn" data-close>✕</button></div>
     <table class="stat-table">
-      <tr><th></th><th>בסיס</th><th>חלקים</th><th>סטים</th><th>כישורים</th><th>סה"כ</th></tr>
-      ${STAT_KEYS.map(k => `<tr><td>${STATS[k].icon} ${STATS[k].he}</td><td>${parts.base[k] || 0}</td><td>${parts.gear[k] || 0}</td><td>${parts.sets[k] || 0}</td><td>${parts.skills[k] || 0}</td><td><b>${Math.round(total[k])}</b></td></tr>`).join('')}
+      <tr><th></th><th>Base</th><th>Parts</th><th>Sets</th><th>Skills</th><th>Total</th></tr>
+      ${STAT_KEYS.map(k => `<tr><td>${STATS[k].icon} ${STATS[k].label}</td><td>${parts.base[k] || 0}</td><td>${parts.gear[k] || 0}</td><td>${parts.sets[k] || 0}</td><td>${parts.skills[k] || 0}</td><td><b>${Math.round(total[k])}</b></td></tr>`).join('')}
     </table>
-    <h3>סטים פעילים</h3>
+    <h3>Active sets</h3>
     ${activeSets.length ? activeSets.map(({ brand, count }) => `
       <div class="ic-set" style="--bc:${brand.color}">
         <div class="set-name">${brand.name} <span>(${count}/5)</span></div>
         ${brand.bonuses.map((b, i) => `<div class="set-bonus ${count >= SET_THRESHOLDS[i] ? 'on' : ''}">(${SET_THRESHOLDS[i]}) ${b.text}</div>`).join('')}
-      </div>`).join('') : '<p class="muted">התקן 2+ חלקים מאותו יצרן כדי להפעיל בונוס סט.</p>'}
-    <h3>אפקטים מיוחדים</h3>
-    ${fxList.length ? `<ul class="fx-list">${fxList.map(t => `<li>✨ ${t}</li>`).join('')}</ul>` : '<p class="muted">אין עדיין — השג אותם מסטים ומעץ הכישורים.</p>'}
-    <h3>המוסך שלך (${st.ownedCars.length}/${CARS.length})</h3>
+      </div>`).join('') : '<p class="muted">Equip 2+ parts from the same brand to activate a set bonus.</p>'}
+    <h3>Special effects</h3>
+    ${fxList.length ? `<ul class="fx-list">${fxList.map(t => `<li>✨ ${t}</li>`).join('')}</ul>` : '<p class="muted">None yet — get them from sets and the skill tree.</p>'}
+    <h3>Your garage (${st.ownedCars.length}/${CARS.length})</h3>
     <div class="car-list">${CARS.filter(car => st.ownedCars.includes(car.id)).map(car => {
       const cur = st.carId === car.id;
       return `<button class="car-row ${cur ? 'cur' : ''}" data-car-id="${car.id}">
         <i class="cls" style="--cc:${CLS_COLOR[car.cls]}">${car.cls}</i>
-        <div><b>${car.name}</b><small>בהשראת ${car.real}</small></div>
-        <span>${cur ? 'בשימוש' : 'בחר'}</span>
+        <div><b>${car.name}</b><small>Inspired by ${car.real}</small></div>
+        <span>${cur ? 'In use' : 'Select'}</span>
       </button>`;
     }).join('')}</div>
-    <button class="btn ghost small" data-to-dealer>🚗 לסוכנות הרכבים</button>
-    <h3>צבע</h3>
+    <button class="btn ghost small" data-to-dealer>🚗 Go to dealership</button>
+    <h3>Paint</h3>
     <div class="paints">${PAINTS.map(p => `<button class="paint ${st.paint === p ? 'on' : ''}" style="background:${p}" data-paint="${p}"></button>`).join('')}</div>
-    <h3>מדבקות (ליברי)</h3>
-    <div class="liveries">${LIVERIES.map(l => `<button class="liv ${st.livery === l.id ? 'on' : ''}" data-livery="${l.id}">${l.he}</button>`).join('')}</div>
-    <h3>סטטיסטיקה</h3>
-    <p class="muted">מירוצים: ${st.record.races} · ניצחונות: ${st.record.wins} · פודיומים: ${st.record.podiums}</p>
-    <button class="btn danger small" data-reset>🗑️ התחל משחק חדש</button>`;
+    <h3>Livery</h3>
+    <div class="liveries">${LIVERIES.map(l => `<button class="liv ${st.livery === l.id ? 'on' : ''}" data-livery="${l.id}">${l.label}</button>`).join('')}</div>
+    <h3>Stats</h3>
+    <p class="muted">Races: ${st.record.races} · Wins: ${st.record.wins} · Podiums: ${st.record.podiums}</p>
+    <button class="btn danger small" data-reset>🗑️ Start a new game</button>`;
 }
 
 // ---------------- Results ----------------
@@ -523,21 +526,21 @@ export function showResults(event, result, rewards, levels) {
   const medal = ['', '🥇', '🥈', '🥉'][place] || '🏁';
   modal(`
     <div class="results">
-      <div class="res-place">${medal} מקום ${place}</div>
+      <div class="res-place">${medal} ${ordinal(place)} place</div>
       <div class="res-ev">${event.name} · ${result.time ? fmtTime(result.time) : ''}</div>
       <ol class="standings">${result.standings.map(s => `<li class="${s.isPlayer ? 'me' : ''}">${esc(s.name)} <span>${s.time ? fmtTime(s.time) : 'DNF'}</span></li>`).join('')}</ol>
       <div class="res-rewards"><span>✨ +${rewards.xp} XP</span><span>🪙 +${rewards.coins}</span></div>
-      ${levels.length ? `<div class="levelup">⭐ עלית לרמה ${levels[levels.length - 1]}! +${levels.length} נקודות כישור</div>` : ''}
-      <h3>שלל (${rewards.items.length})</h3>
+      ${levels.length ? `<div class="levelup">⭐ Level ${levels[levels.length - 1]} reached! +${levels.length} skill points</div>` : ''}
+      <h3>Loot (${rewards.items.length})</h3>
       <div class="loot-row">${rewards.items.length ? rewards.items.map((it, i) => `
         <button class="loot-card r-${it.rarity}" data-loot="${it.id}" style="--rc:${RARITY(it.rarity).color};animation-delay:${0.3 + i * 0.35}s">
-          ${itemIcon(it)}<div class="lc-name">${esc(it.name)}</div><div class="lc-rar">${RARITY(it.rarity).he}</div>
-        </button>`).join('') : '<p class="muted">אין שלל הפעם — נסה להגיע לפודיום!</p>'}</div>
+          ${itemIcon(it)}<div class="lc-name">${esc(it.name)}</div><div class="lc-rar">${RARITY(it.rarity).label}</div>
+        </button>`).join('') : '<p class="muted">No loot this time — try for a podium!</p>'}</div>
     </div>
     <div class="modal-actions">
-      <button class="btn glow" data-again>🔁 מירוץ חוזר</button>
-      <button class="btn" data-parts>🧰 לחלקים</button>
-      <button class="btn ghost" data-mclose>לחנייה</button>
+      <button class="btn glow" data-again>🔁 Race again</button>
+      <button class="btn" data-parts>🧰 Parts</button>
+      <button class="btn ghost" data-mclose>Garage</button>
     </div>`, m => {
     m.querySelector('[data-again]').onclick = () => { closeModal(); app.startRace(event); };
     m.querySelector('[data-parts]').onclick = () => { closeModal(); showHub('parts'); };
@@ -558,8 +561,8 @@ function revealModal(items, title) {
       ${itemDetailHtml(it)}
     </div>
     <div class="modal-actions">
-      <button class="btn glow" data-equip>התקן עכשיו</button>
-      <button class="btn ghost" data-mclose>שמור במלאי</button>
+      <button class="btn glow" data-equip>Equip now</button>
+      <button class="btn ghost" data-mclose>Keep in inventory</button>
     </div>`, m => {
     m.querySelector('[data-equip]').onclick = () => { S.equip(it); delete it.isNew; S.save(); sfx('equip'); closeModal(); showHub('parts'); };
   });
@@ -577,7 +580,7 @@ function modal(html, bind) {
 }
 export function closeModal() { const m = $('#modal'); m.classList.remove('open'); m.innerHTML = ''; }
 function confirmModal(text, yes) {
-  modal(`<p class="confirm-text">${esc(text)}</p><div class="modal-actions"><button class="btn danger" data-yes>כן</button><button class="btn ghost" data-mclose>ביטול</button></div>`,
+  modal(`<p class="confirm-text">${esc(text)}</p><div class="modal-actions"><button class="btn danger" data-yes>Yes</button><button class="btn ghost" data-mclose>Cancel</button></div>`,
     m => { m.querySelector('[data-yes]').onclick = () => { closeModal(); yes(); }; });
 }
 export function toast(msg) {

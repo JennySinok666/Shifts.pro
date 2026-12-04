@@ -131,5 +131,5 @@ export class Garage {
     this.table.rotation.y = this.turn;
   }
 
-  render() { renderFrame(this.renderer, this.scene, this.camera, { speedBlur: 0, bloom: 0.35, threshold: 3.2, vignette: 0.45, exposure: 1.0 }); }
+  render() { renderFrame(this.renderer, this.scene, this.camera, { speedBlur: 0, bloom: 0.14, threshold: 5, vignette: 0.45, exposure: 1.0 }); }
 }

@@ -59,7 +59,7 @@ export class Race {
 
     // --- player ---
     const pc = this.makeCar({
-      name: 'אתה', isPlayer: true, body: player.body, mass: player.mass, paint: player.paint, items: player.items, livery: player.livery,
+      name: 'You', isPlayer: true, body: player.body, mass: player.mass, paint: player.paint, items: player.items, livery: player.livery,
       stats: player.stats, fx: player.fx,
     });
     // --- AI ---
@@ -243,33 +243,32 @@ export class Race {
     hud.innerHTML = `
       <div class="hud-top">
         <div class="hud-box hud-pos"><span class="big" data-pos>1</span><span>/${this.cars.length}</span></div>
-        <div class="hud-box hud-lap">הקפה <b data-lap>1</b>/${this.event.laps}</div>
+        <div class="hud-box hud-lap">Lap <b data-lap>1</b>/${this.event.laps}</div>
         <div class="hud-box hud-time" data-time>0:00.0</div>
         <button class="hud-pause" data-pause>❚❚</button>
       </div>
       <canvas class="minimap" width="150" height="150"></canvas>
       <div class="countdown" data-cd></div>
       <div class="toast-race" data-toast></div>
-      <div class="hud-speed"><canvas class="gauge" width="300" height="300"></canvas><span data-speed>0</span><small>קמ"ש</small>
-        <div class="nitro-bar"><div data-nitro></div><i class="nitro-min" style="left:${this.nitroMin(this.player)}%"></i></div>
+      <div class="hud-speed"><canvas class="gauge" width="300" height="300"></canvas><span data-speed>0</span><small>km/h</small>
       </div>
       <div class="touch-left">
         <button class="tbtn" data-k="left">◀</button>
         <button class="tbtn" data-k="right">▶</button>
       </div>
       <div class="touch-right">
-        <button class="tbtn brake" data-k="brake">בלם</button>
+        <button class="tbtn brake" data-k="brake">BRAKE</button>
         <button class="tbtn nitro" data-k="nitro">🔥<br>NITRO</button>
       </div>
       <div class="pause-menu hidden" data-menu>
-        <h2>הפסקה</h2>
-        <button class="btn" data-resume>המשך</button>
-        <button class="btn ghost" data-quit>פרוש מהמירוץ</button>
+        <h2>Paused</h2>
+        <button class="btn" data-resume>Resume</button>
+        <button class="btn ghost" data-quit>Quit race</button>
       </div>`;
     document.getElementById('app').appendChild(hud);
     this.hud = hud;
     const q = s => hud.querySelector(s);
-    this.el = { pos: q('[data-pos]'), lap: q('[data-lap]'), time: q('[data-time]'), speed: q('[data-speed]'), nitro: q('[data-nitro]'), cd: q('[data-cd]'), toast: q('[data-toast]'), menu: q('[data-menu]') };
+    this.el = { pos: q('[data-pos]'), lap: q('[data-lap]'), time: q('[data-time]'), speed: q('[data-speed]'), cd: q('[data-cd]'), toast: q('[data-toast]'), menu: q('[data-menu]') };
     hud.querySelectorAll('[data-k]').forEach(b => {
       const k = b.dataset.k;
       const on = (e) => { e.preventDefault(); this.input[k] = 1; b.classList.add('on'); };
@@ -347,7 +346,7 @@ export class Race {
 
   onGo() {
     for (const c of this.cars) {
-      if (c.isPlayer && c.d.fx.launch) { c.launchT = 1.2 + 0.6 * c.d.fx.launch; this.toast('🚀 זינוק טורבו!'); }
+      if (c.isPlayer && c.d.fx.launch) { c.launchT = 1.2 + 0.6 * c.d.fx.launch; this.toast('🚀 Turbo launch!'); }
       else if (!c.isPlayer && Math.random() < 0.3) c.launchT = 0.6;
       else this.setSpeed(c, 2);
     }
@@ -671,14 +670,14 @@ export class Race {
       if (c.isPlayer) this.playerFinished();
     } else if (c.isPlayer && c.lap >= 2) {
       if (c.d.fx.lapRefill) c.nitro = 100;
-      this.toast(c.lap === this.event.laps ? '🏁 הקפה אחרונה!' : `הקפה ${c.lap}`);
+      this.toast(c.lap === this.event.laps ? '🏁 Final lap!' : `Lap ${c.lap}`);
       sfx('lap');
     }
   }
 
   playerFinished() {
     const place = this.finishOrder.length;
-    this.toast(place === 1 ? '🏆 ניצחון!' : `סיימת במקום ${place}`);
+    this.toast(place === 1 ? '🏆 Victory!' : `You finished P${place}`);
     sfx(place === 1 ? 'win' : 'lap');
     setTimeout(() => {
       if (this.done) return;
@@ -749,9 +748,6 @@ export class Race {
     const kmh = Math.round(Math.max(0, p.speed) * 3.6);
     this.el.speed.textContent = kmh;
     this.drawGauge(kmh, p);
-    this.el.nitro.style.width = p.nitro + '%';
-    this.el.nitro.parentElement.classList.toggle('on', p.nitroOn);
-    this.el.nitro.parentElement.classList.toggle('low', !p.nitroOn && (p.nitro < this.nitroMin(p) || p.needRelease));
     this.el.time.textContent = fmtTime(this.raceTime);
     this.drawMinimap();
   }
@@ -773,6 +769,10 @@ export class Race {
     x.lineWidth = 7; x.strokeStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.arc(c, c, R - 34, a0, a1); x.stroke();
     x.strokeStyle = p.nitroOn ? '#ffb020' : p.nitro >= this.nitroMin(p) ? '#40d8ff' : '#777';
     x.beginPath(); x.arc(c, c, R - 34, a0, a0 + (a1 - a0) * p.nitro / 100); x.stroke();
+    // re-arm threshold tick + label
+    const am = a0 + (a1 - a0) * this.nitroMin(p) / 100;
+    x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath();
+    x.moveTo(c + Math.cos(am) * (R - 41), c + Math.sin(am) * (R - 41)); x.lineTo(c + Math.cos(am) * (R - 27), c + Math.sin(am) * (R - 27)); x.stroke();
     // ticks + numbers
     x.fillStyle = '#fff'; x.font = 'bold 19px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
     for (let v = 0; v <= max; v += 10) {
@@ -799,7 +799,7 @@ export class Race {
     if (f.n >= 90) {
       if (f.sum / f.n > 1 / 28 && gfx.quality !== 'low') {
         gfx.set(gfx.quality === 'high' ? 'medium' : 'low');
-        this.toast('⚙️ הגרפיקה הותאמה לביצועים');
+        this.toast('⚙️ Graphics adjusted for performance');
       }
       this._pf = { t0: now, last: now, n: 0, sum: 0 };
     }

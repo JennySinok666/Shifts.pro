@@ -7,18 +7,18 @@
 // ============================================================
 import * as THREE from '../vendor/three.min.js';
 import { M, paintMat, canvasTex } from './look.js';
-import { V, mesh, box, cylZ, cylX, roundBox, profileGeo, tube } from './geom.js';
+import { V, mesh, box, cylZ, cylX, roundBox, profileGeo, tube, beam } from './geom.js';
 
 const LIV_U = 2.6, LIV_Z = 3.0; // livery texture covers 2.6 m of arc and z in [-3, 3]
 
 // ---------- liveries (painted into a texture mapped on the body shell) ----------
 export const LIVERIES = [
-  { id: 'none', he: 'נקי' },
-  { id: 'twin', he: 'פסי מירוץ' },
-  { id: 'wide', he: 'פס רחב' },
-  { id: 'side', he: 'פס צד' },
-  { id: 'race', he: 'מירוץ + מספר' },
-  { id: 'tone', he: 'דו-גוני' },
+  { id: 'none', label: 'Clean' },
+  { id: 'twin', label: 'Racing stripes' },
+  { id: 'wide', label: 'Wide stripe' },
+  { id: 'side', label: 'Side stripe' },
+  { id: 'race', label: 'Race number' },
+  { id: 'tone', label: 'Two-tone' },
 ];
 function lum(hex) { const c = new THREE.Color(hex); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }
 function liveryMat(paint, liv, def) {
@@ -174,9 +174,13 @@ function greenRing(gs, sp, z) {
 function mirrorAt(g, sp, z, y, P) {
   const w = sp.halfW(z);
   for (const sx of [-1, 1]) {
-    g.add(mesh(box(0.08, 0.05, 0.08), M.trim(), sx * (w + 0.03), y, z));
-    g.add(mesh(roundBox(0.22, 0.12, 0.1, 0.045), P, sx * (w + 0.15), y + 0.06, z - 0.02));
-    g.add(mesh(box(0.18, 0.09, 0.01), M.chrome(), sx * (w + 0.15), y + 0.06, z - 0.072));
+    // tapered stalk, aero teardrop housing in body colour, glass on the back face
+    const stalk = mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.13, 8).rotateZ(Math.PI / 2), M.trim(), sx * (w + 0.06), y + 0.02, z);
+    stalk.rotation.z = sx * -0.35; g.add(stalk);
+    const house = mesh(roundBox(0.23, 0.12, 0.11, 0.05), P, sx * (w + 0.15), y + 0.07, z);
+    house.rotation.y = sx * 0.12; g.add(house);
+    const glassM = mesh(roundBox(0.19, 0.085, 0.01, 0.035), M.chrome(), sx * (w + 0.15), y + 0.07, z - 0.058);
+    glassM.rotation.y = sx * 0.12; g.add(glassM);
   }
 }
 function doorLines(g, sp, zs, handleZ, yTop) {
@@ -266,7 +270,29 @@ export function buildBody(g, P, def, livery) {
     g.add(gh);
   }
   interior(g, def);
+  if (green && !def.open) details(g, PL, def);
   def.extra(g, P, def);
+}
+
+/** small realism cues every closed car shares: wipers resting on the windshield, fuel filler flap */
+function details(g, P, def) {
+  const { sp, gs, green } = def;
+  const zb = green.z1 - 0.04, yb = gs.roof(zb) + 0.012;
+  const zt = zb - 0.1, yt = gs.roof(zt) + 0.01;
+  const wb = gs.wb(zb) * 0.9;
+  // parked wipers lie almost flat along the bottom of the glass
+  for (const [x0, x1] of [[-wb * 0.8, -wb * 0.02], [wb * 0.08, wb * 0.82]]) {
+    g.add(beam(V(x1, yb, zb), V(x0, yt, zt), 0.016, 0.01, M.matteBlack()));
+    g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 8), M.matteBlack(), x1, yb, zb)); // pivot
+  }
+  // fuel flap on the right rear fender
+  const zf = (def.axleR || -1.3) + def.archR + 0.25;
+  if (zf < green.z1 - 0.4) {
+    const w = sp.halfW(zf), y = sp.beltY(zf) - 0.12;
+    const flap = mesh(cylX(0.075, 0.012, 20), P, w + 0.002, y, zf);
+    g.add(flap);
+    g.add(mesh(new THREE.TorusGeometry(0.075, 0.004, 6, 24).rotateY(Math.PI / 2), M.trim(), w + 0.006, y, zf));
+  }
 }
 
 // ---------- interior: visible through the tinted glass / open cockpit ----------

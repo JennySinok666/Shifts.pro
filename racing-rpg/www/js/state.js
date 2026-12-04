@@ -18,8 +18,17 @@ function storeSet(v) {
 
 export let state = null;
 
+/** the gift parts + race number a new player gets; made before the choice so the
+ *  select screen can show the car exactly as it will look in the garage */
+let pendingGift = null;
+export function starterGift() {
+  if (!pendingGift) pendingGift = { wheels: genItem(1, 'common', 'wheels'), spoiler: genItem(1, 'uncommon', 'spoiler'), raceNum: 2 + Math.floor(Math.random() * 97) };
+  return pendingGift;
+}
 export function newGame(carId) {
   const car = CAR_BY_ID[carId];
+  const gift = starterGift();
+  pendingGift = null;
   state = {
     version: 1,
     carId,
@@ -27,7 +36,7 @@ export function newGame(carId) {
     paints: {},
     liveries: {},
     livery: car.livery || 'none',
-    raceNum: 2 + Math.floor(Math.random() * 97),
+    raceNum: gift.raceNum,
     shop: null,
     paint: car.defaultPaint,
     level: 1, xp: 0, coins: 200, skillPoints: 1,
@@ -39,8 +48,8 @@ export function newGame(carId) {
     nextId: 1,
   };
   // starter gift: two common parts
-  const w = genItem(1, 'common', 'wheels');
-  const s = genItem(1, 'uncommon', 'spoiler');
+  const w = { ...gift.wheels, id: 'i' + (state.nextId++) };
+  const s = { ...gift.spoiler, id: 'i' + (state.nextId++) };
   state.inventory.push(w, s);
   state.equipped.wheels = w.id;
   state.equipped.spoiler = s.id;

@@ -11,6 +11,8 @@ function shared(key, make) {
 }
 
 export const M = {
+  tire: () => shared('tire', () => new THREE.MeshStandardMaterial({ color: 0xffffff, map: tireTex(), roughness: 0.88, metalness: 0, side: THREE.DoubleSide })),
+  rimInner: () => shared('rimIn', () => new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.55, metalness: 0.7, side: THREE.DoubleSide })),
   rubber: () => shared('rubber', () => new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.9, metalness: 0, side: THREE.DoubleSide })),
   trim: () => shared('trim', () => new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.5, metalness: 0.2 })),
   matteBlack: () => shared('matte', () => new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85 })),
@@ -57,6 +59,30 @@ export function noise(x, w, h, base, vars, n = 6000, size = 2) {
     const s = size * (0.5 + Math.random());
     x.fillRect(Math.random() * w, Math.random() * h, s, s);
   }
+}
+/** tire: x = around the wheel, y = across the profile (sidewall | tread | sidewall) */
+function tireTex() {
+  return canvasTex(1024, 128, (x, w, h) => {
+    x.fillStyle = '#1b1b1d'; x.fillRect(0, 0, w, h);
+    // tread band with circumferential grooves and angled sipes
+    const t0 = h * 0.34, t1 = h * 0.66;
+    x.fillStyle = '#202023'; x.fillRect(0, t0, w, t1 - t0);
+    x.fillStyle = '#0c0c0d';
+    for (const f of [0.4, 0.47, 0.53, 0.6]) x.fillRect(0, h * f - 1.5, w, 3);
+    x.strokeStyle = '#111113'; x.lineWidth = 2;
+    for (let i = 0; i < w; i += 16) { x.beginPath(); x.moveTo(i, t0); x.lineTo(i + 8, h * 0.4); x.moveTo(i + 8, h * 0.6); x.lineTo(i, t1); x.stroke(); }
+    // shoulder shading
+    for (const [a, b] of [[t0 - 6, t0], [t1, t1 + 6]]) { x.fillStyle = '#151517'; x.fillRect(0, a, w, b - a); }
+    // raised sidewall lettering (both sides, the far one flipped)
+    const label = (y, flip) => {
+      x.save(); x.translate(0, y); if (flip) x.scale(1, -1);
+      x.fillStyle = '#4a4a4f'; x.font = 'bold 22px Arial'; x.textBaseline = 'middle';
+      for (const [px, txt] of [[40, 'GEAR SAGA'], [300, 'RACING  245/40 ZR18'], [552, 'GEAR SAGA'], [812, 'SPORT  245/40 ZR18']]) x.fillText(txt, px, 0);
+      x.restore();
+    };
+    label(h * 0.14, false); label(h * 0.86, true);
+    x.fillStyle = '#29292c'; x.fillRect(0, h * 0.24, w, 2); x.fillRect(0, h * 0.76, w, 2);
+  });
 }
 function carbonTex() {
   const t = canvasTex(64, 64, (x, w, h) => {
@@ -209,11 +235,17 @@ export function studioEnv(renderer) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(s), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); scene.add(m);
   };
-  box(30, 6, 0, 40, 0, 5);      // overhead strip
-  box(14, 24, 38, 12, 10, 3);   // key softbox
-  box(14, 24, -38, 10, -6, 1.8);// fill
-  box(40, 4, 0, 8, -40, 2.2);   // back strip
-  box(40, 4, 0, 6, 40, 1.4);
+  // photo-studio rig: big soft overhead panel, long horizontal strips at body height
+  // (the classic "line" reflections along a car's flanks) and a softly lit floor
+  box(46, 22, 0, 40, 0, 2.2);   // overhead diffuser
+  box(70, 3, 40, 6, 0, 3.2);    // side strip right
+  box(70, 3, -40, 6, 0, 2.4);   // side strip left
+  box(14, 26, 30, 14, 30, 1.6); // key softbox
+  box(14, 26, -30, 12, -30, 1.0);
+  box(60, 4, 0, 9, -40, 1.6);   // back strip
+  box(60, 4, 0, 7, 40, 1.2);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(48, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.09, 0.095, 0.11) }));
+  floor.position.y = -4; scene.add(floor);
   return bake(renderer, scene);
 }
 

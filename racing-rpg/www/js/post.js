@@ -7,7 +7,7 @@
 import * as THREE from '../vendor/three.min.js';
 
 const QKEY = 'gearsaga.gfx';
-export const QUALITIES = { high: 'גבוהה', medium: 'בינונית', low: 'נמוכה' };
+export const QUALITIES = { high: 'High', medium: 'Med', low: 'Low' };
 
 export const gfx = {
   quality: (() => { try { return localStorage.getItem(QKEY) || 'high'; } catch { return 'high'; } })(),

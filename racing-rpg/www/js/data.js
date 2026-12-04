@@ -4,31 +4,31 @@
 // ============================================================
 
 export const STATS = {
-  speed:    { he: 'מהירות',  icon: '⚡' },
-  accel:    { he: 'תאוצה',   icon: '🚀' },
-  handling: { he: 'שליטה',   icon: '🎯' },
-  nitro:    { he: 'ניטרו',   icon: '🔥' },
-  luck:     { he: 'מזל',     icon: '🍀' },
+  speed:    { label: 'Speed',  icon: '⚡' },
+  accel:    { label: 'Accel',   icon: '🚀' },
+  handling: { label: 'Handling',   icon: '🎯' },
+  nitro:    { label: 'Nitro',   icon: '🔥' },
+  luck:     { label: 'Luck',     icon: '🍀' },
 };
 export const STAT_KEYS = Object.keys(STATS);
 
 export const RARITIES = [
-  { id: 'common',    he: 'רגיל',     en: 'Common',    color: '#b9c0c8', mult: 1.00, affixes: 0, weight: 58, glow: 0.0 },
-  { id: 'uncommon',  he: 'לא שכיח',  en: 'Uncommon',  color: '#52d46a', mult: 1.25, affixes: 1, weight: 26, glow: 0.0 },
-  { id: 'rare',      he: 'נדיר',     en: 'Rare',      color: '#3fa2ff', mult: 1.55, affixes: 1, weight: 11, glow: 0.18 },
-  { id: 'epic',      he: 'אפי',      en: 'Epic',      color: '#b86bff', mult: 1.95, affixes: 2, weight: 4,  glow: 0.4 },
-  { id: 'legendary', he: 'אגדי',     en: 'Legendary', color: '#ff9a1f', mult: 2.50, affixes: 3, weight: 1,  glow: 0.75 },
+  { id: 'common',    label: 'Common',      color: '#b9c0c8', mult: 1.00, affixes: 0, weight: 58, glow: 0.0 },
+  { id: 'uncommon',  label: 'Uncommon',   color: '#52d46a', mult: 1.25, affixes: 1, weight: 26, glow: 0.0 },
+  { id: 'rare',      label: 'Rare',          color: '#3fa2ff', mult: 1.55, affixes: 1, weight: 11, glow: 0.18 },
+  { id: 'epic',      label: 'Epic',           color: '#b86bff', mult: 1.95, affixes: 2, weight: 4,  glow: 0.4 },
+  { id: 'legendary', label: 'Legendary',     color: '#ff9a1f', mult: 2.50, affixes: 3, weight: 1,  glow: 0.75 },
 ];
 export const RARITY_INDEX = Object.fromEntries(RARITIES.map((r, i) => [r.id, i]));
 
 // Equipment slots. `primary` stats always roll on the item.
 export const SLOTS = [
-  { id: 'wheels',  he: 'גלגלים',  icon: '🛞', primary: ['handling', 'accel'] },
-  { id: 'spoiler', he: 'ספוילר',  icon: '🪽', primary: ['handling', 'speed'] },
-  { id: 'bumper',  he: 'טמבון',   icon: '🛡️', primary: ['accel', 'handling'] },
-  { id: 'turbo',   he: 'טורבו',   icon: '🌀', primary: ['speed', 'accel'] },
-  { id: 'nitro',   he: 'ניטרו',   icon: '🧪', primary: ['nitro'] },
-  { id: 'exhaust', he: 'אגזוז',   icon: '💨', primary: ['speed', 'nitro'] },
+  { id: 'wheels',  label: 'Wheels',  icon: '🛞', primary: ['handling', 'accel'] },
+  { id: 'spoiler', label: 'Spoiler',  icon: '🪽', primary: ['handling', 'speed'] },
+  { id: 'bumper',  label: 'Bumper',   icon: '🛡️', primary: ['accel', 'handling'] },
+  { id: 'turbo',   label: 'Turbo',   icon: '🌀', primary: ['speed', 'accel'] },
+  { id: 'nitro',   label: 'Nitro',   icon: '🧪', primary: ['nitro'] },
+  { id: 'exhaust', label: 'Exhaust',   icon: '💨', primary: ['speed', 'nitro'] },
 ];
 export const SLOT_IDS = SLOTS.map(s => s.id);
 export const SLOT_BY_ID = Object.fromEntries(SLOTS.map(s => [s.id, s]));
@@ -53,65 +53,65 @@ export const SET_THRESHOLDS = [2, 3, 5];
 export const BRANDS = [
   {
     id: 'volkar', name: 'Volkar', style: 0, color: '#ff3b3b', accent: '#ffffff',
-    he: 'מהירות טהורה',
+    label: 'Pure speed',
     bonuses: [
-      { stats: { speed: 8 }, text: '+8 מהירות' },
-      { fx: { topSpeedPct: 6 }, text: '+6% מהירות מרבית' },
-      { fx: { launch: 1 }, text: 'זינוק: בוסט ניטרו אוטומטי בזינוק' },
+      { stats: { speed: 8 }, text: '+8 Speed' },
+      { fx: { topSpeedPct: 6 }, text: '+6% top speed' },
+      { fx: { launch: 1 }, text: 'Launch: automatic nitro boost at the start' },
     ],
   },
   {
     id: 'hoshi', name: 'Hoshi Tuning', style: 1, color: '#20d6e6', accent: '#ff4fa0',
-    he: 'דריפט ושליטה',
+    label: 'Drift & control',
     bonuses: [
-      { stats: { handling: 8 }, text: '+8 שליטה' },
-      { fx: { offroadResist: 50 }, text: '-50% האטה מחוץ לכביש' },
-      { fx: { driftNitro: 1 }, text: 'דריפט ממלא ניטרו' },
+      { stats: { handling: 8 }, text: '+8 Handling' },
+      { fx: { offroadResist: 50 }, text: '-50% off-road slowdown' },
+      { fx: { driftNitro: 1 }, text: 'Drifting refills nitro' },
     ],
   },
   {
     id: 'blitz', name: 'Blitzkraft', style: 2, color: '#ffd21f', accent: '#2b2b2b',
-    he: 'ניטרו ועוצמה',
+    label: 'Nitro & power',
     bonuses: [
-      { stats: { nitro: 8 }, text: '+8 ניטרו' },
-      { fx: { nitroPowerPct: 15 }, text: '+15% עוצמת ניטרו' },
-      { fx: { nitroRegen: 1 }, text: 'ניטרו מתמלא עם הזמן' },
+      { stats: { nitro: 8 }, text: '+8 Nitro' },
+      { fx: { nitroPowerPct: 15 }, text: '+15% nitro power' },
+      { fx: { nitroRegen: 1 }, text: 'Nitro recharges over time' },
     ],
   },
   {
     id: 'fortuna', name: 'Fortuna Garage', style: 3, color: '#2fd27a', accent: '#ffcc33',
-    he: 'מזל ושלל',
+    label: 'Luck & loot',
     bonuses: [
-      { stats: { luck: 8 }, text: '+8 מזל' },
-      { fx: { coinPct: 15 }, text: '+15% מטבעות' },
-      { fx: { extraLoot: 1 }, text: 'פריט שלל נוסף בכל מירוץ' },
+      { stats: { luck: 8 }, text: '+8 Luck' },
+      { fx: { coinPct: 15 }, text: '+15% coins' },
+      { fx: { extraLoot: 1 }, text: 'Extra loot item every race' },
     ],
   },
   {
     id: 'grizzly', name: 'Grizzly Works', style: 4, color: '#ff8a2a', accent: '#3a2a1a',
-    he: 'כוח ועמידות',
+    label: 'Power & toughness',
     bonuses: [
-      { stats: { accel: 8 }, text: '+8 תאוצה' },
-      { fx: { bumpResist: 1 }, text: 'התנגשויות לא מאטות אותך' },
-      { fx: { slipstream: 1 }, text: 'סליפסטרים: בוסט מאחורי יריבים' },
+      { stats: { accel: 8 }, text: '+8 Accel' },
+      { fx: { bumpResist: 1 }, text: 'Collisions don\'t slow you down' },
+      { fx: { slipstream: 1 }, text: 'Slipstream: boost behind rivals' },
     ],
   },
   {
     id: 'phantom', name: 'Phantom Labs', style: 5, color: '#a259ff', accent: '#22f0ff', source: 'crate',
-    he: 'רק בתיבות — ניטרו ניסיוני',
+    label: 'Crates only — experimental nitro',
     bonuses: [
-      { stats: { nitro: 7, handling: 5 }, text: '+7 ניטרו, +5 שליטה' },
-      { fx: { nitroPowerPct: 20 }, text: '+20% עוצמת ניטרו' },
-      { fx: { nitroMin: 15, nitroRegen: 1 }, text: 'ניטרו מתמלא לבד ונדלק מחדש כבר ב-10%' },
+      { stats: { nitro: 7, handling: 5 }, text: '+7 Nitro, +5 Handling' },
+      { fx: { nitroPowerPct: 20 }, text: '+20% nitro power' },
+      { fx: { nitroMin: 15, nitroRegen: 1 }, text: 'Nitro recharges and re-arms at just 10%' },
     ],
   },
   {
     id: 'apex', name: 'Apex Champions', style: 6, look: 0, color: '#f5f2ea', accent: '#d8a83a', source: 'race',
-    he: 'רק בזכייה במירוצים — ציוד אלופים',
+    label: 'Race wins only — champion gear',
     bonuses: [
-      { stats: { speed: 6, accel: 6 }, text: '+6 מהירות, +6 תאוצה' },
-      { fx: { topSpeedPct: 5, xpPct: 15 }, text: '+5% מהירות מרבית, +15% XP' },
-      { fx: { launch: 1, slipstream: 1, coinPct: 20 }, text: 'זינוק טורבו, סליפסטרים ו-20%+ מטבעות' },
+      { stats: { speed: 6, accel: 6 }, text: '+6 Speed, +6 Accel' },
+      { fx: { topSpeedPct: 5, xpPct: 15 }, text: '+5% top speed, +15% XP' },
+      { fx: { launch: 1, slipstream: 1, coinPct: 20 }, text: 'Turbo launch, slipstream and +20% coins' },
     ],
   },
 ];
@@ -124,73 +124,73 @@ export const CARS = [
   // ---- starters ----
   {
     id: 'mk4', name: 'MK4 Turbo', real: 'Toyota Supra A80', body: 'mk4', price: 2500, starter: true, unlock: 1, cls: 'D',
-    he: 'אגדת הטיונינג היפנית — ניטרו חזק ומהירות מרבית גבוהה',
+    label: 'Japanese tuning legend — strong nitro and high top speed',
     base: { speed: 44, accel: 38, handling: 34, nitro: 42, luck: 10 }, mass: 1.5, defaultPaint: '#ff6a13', livery: 'none',
   },
   {
     id: 'r34', name: 'R34 Kaze', real: 'Nissan Skyline GT-R R34', body: 'r34', price: 2500, starter: true, unlock: 1, cls: 'D',
-    he: 'הנעה כפולה — השליטה והאחיזה הטובות ביותר',
+    label: 'All-wheel drive — the best grip and handling',
     base: { speed: 38, accel: 42, handling: 46, nitro: 32, luck: 10 }, mass: 1.56, defaultPaint: '#1f56c4', livery: 'none',
   },
   {
     id: 'stallion', name: 'Stallion GT', real: 'Ford Mustang GT', body: 'stallion', price: 2500, starter: true, unlock: 1, cls: 'D',
-    he: 'מאסל-קאר אמריקאי V8 — מהיר בישורות, כבד בפניות',
+    label: 'American V8 muscle — fast on straights, heavy in corners',
     base: { speed: 47, accel: 40, handling: 28, nitro: 34, luck: 8 }, mass: 1.7, defaultPaint: '#c8102e', livery: 'twin',
   },
   // ---- dealership (unlock by level, then buy) ----
   {
     id: 'hatch', name: 'Volta GTi', real: 'Volkswagen Golf GTI', body: 'hatch', price: 1800, unlock: 2, cls: 'D',
-    he: 'הוט-האץ\' קליל — תאוצה ושליטה מעולות, מהירות מרבית צנועה',
+    label: 'Light hot hatch — great acceleration and handling, modest top speed',
     base: { speed: 34, accel: 46, handling: 44, nitro: 32, luck: 14 }, mass: 1.35, defaultPaint: '#e8e8e6', livery: 'none',
   },
   {
     id: 'roadster', name: 'Kaze Roadster', real: 'Mazda MX-5 (ND)', body: 'roadster', price: 2200, unlock: 3, cls: 'D',
-    he: 'קבריולט קל משקל — השליטה הטובה ביותר בקטגוריה',
+    label: 'Lightweight roadster — best handling in its class',
     base: { speed: 36, accel: 40, handling: 52, nitro: 30, luck: 16 }, mass: 1.08, defaultPaint: '#b5121b', livery: 'none',
   },
   {
     id: 'trail', name: 'Trail 4x4', real: 'Jeep Wrangler Rubicon', body: 'trail', price: 3000, unlock: 4, cls: 'C',
-    he: 'שטח 4x4 — לא מאט מחוץ לכביש, כבד ודוחף יריבים, ויותר מזל',
+    label: '4x4 off-roader — no off-road slowdown, heavy, shoves rivals, extra luck',
     base: { speed: 34, accel: 38, handling: 32, nitro: 32, luck: 24 }, mass: 2.0, defaultPaint: '#3b5a2a', fx: { offroadResist: 65 }, livery: 'none',
   },
   {
     id: 'rally', name: 'Pleiad STI', real: 'Subaru WRX STI', body: 'rally', price: 3600, unlock: 5, cls: 'C',
-    he: 'סדאן ראלי טורבו עם הנעה כפולה — אחיזה גם בשטח',
+    label: 'Turbo AWD rally sedan — grips even off-road',
     base: { speed: 43, accel: 47, handling: 45, nitro: 38, luck: 12 }, mass: 1.5, defaultPaint: '#1b3f9b', fx: { offroadResist: 30 }, livery: 'none',
   },
   {
     id: 'm3', name: 'Bavaria M3', real: 'BMW M3 (E46)', body: 'm3', price: 4200, unlock: 6, cls: 'C',
-    he: 'קופה גרמנית מאוזנת עם מנוע שש בשורה',
+    label: 'Balanced German coupe with an inline-six',
     base: { speed: 46, accel: 44, handling: 47, nitro: 36, luck: 10 }, mass: 1.55, defaultPaint: '#2c3e5c', livery: 'none',
   },
   {
     id: 'muscle', name: 'Hellcat RT', real: 'Dodge Challenger SRT', body: 'muscle', price: 5200, unlock: 8, cls: 'B',
-    he: 'מאסל-קאר כבד עם סופרצ\'ארג\'ר — מפלצת ישורות',
+    label: 'Heavy supercharged muscle car — a straight-line monster',
     base: { speed: 55, accel: 47, handling: 30, nitro: 44, luck: 8 }, mass: 1.95, defaultPaint: '#ff5a00', livery: 'wide',
   },
   {
     id: 'raptor', name: 'Ranger Raptor', real: 'Ford F-150 Raptor', body: 'raptor', price: 5600, unlock: 9, cls: 'B',
-    he: 'טנדר מדבר ענק — דוהר בשטח ודוחף כל מה שבדרך',
+    label: 'Huge desert truck — flies off-road and pushes everything aside',
     base: { speed: 46, accel: 44, handling: 32, nitro: 40, luck: 22 }, mass: 2.5, defaultPaint: '#d9dbdc', fx: { offroadResist: 80 }, livery: 'side',
   },
   {
     id: 'p911', name: 'Neun 911', real: 'Porsche 911 (992)', body: 'p911', price: 7200, unlock: 11, cls: 'B',
-    he: 'מנוע אחורי, אחיזה מושלמת ובלמים מדויקים',
+    label: 'Rear engine, perfect traction and precise brakes',
     base: { speed: 53, accel: 52, handling: 54, nitro: 38, luck: 10 }, mass: 1.5, defaultPaint: '#9ea6ad', livery: 'none',
   },
   {
     id: 'c8', name: 'Vortex C8', real: 'Chevrolet Corvette C8', body: 'c8', price: 8800, unlock: 13, cls: 'A',
-    he: 'סופר-קאר מנוע אמצעי — מהיר וחד',
+    label: 'Mid-engine supercar — fast and sharp',
     base: { speed: 58, accel: 54, handling: 48, nitro: 40, luck: 8 }, mass: 1.53, defaultPaint: '#f2b705', livery: 'none',
   },
   {
     id: 'r35', name: 'Godzilla R', real: 'Nissan GT-R (R35)', body: 'r35', price: 10500, unlock: 15, cls: 'A',
-    he: 'מפלצת טכנולוגית — תאוצה מטורפת והנעה כפולה',
+    label: 'Tech monster — insane acceleration and AWD',
     base: { speed: 58, accel: 62, handling: 52, nitro: 42, luck: 8 }, mass: 1.75, defaultPaint: '#5e6266', livery: 'none',
   },
   {
     id: 'toro', name: 'Toro V10', real: 'Lamborghini Huracán', body: 'toro', price: 14000, unlock: 18, cls: 'S',
-    he: 'סופר-קאר V10 איטלקי — המהיר ביותר במשחק',
+    label: 'Italian V10 supercar — the fastest in the game',
     base: { speed: 66, accel: 60, handling: 52, nitro: 46, luck: 6 }, mass: 1.42, defaultPaint: '#7cc21b', livery: 'none',
   },
 ];
@@ -199,10 +199,10 @@ export const PAINTS = ['#ff4d6d', '#3d7bff', '#ffb020', '#2fd27a', '#b86bff', '#
 
 // ---------- Tracks / events ----------
 export const THEMES = {
-  meadow: { he: 'אחו',        sky: ['#4f8fd6', '#d3e5f2'], ground: '#4d7a2e', fog: '#c4d8e6' },
-  desert: { he: 'קניון בשקיעה', sky: ['#3f5f9a', '#f7a85e'], ground: '#c9a46c', fog: '#efc49a' },
-  snow:   { he: 'שלג',        sky: ['#7a97c0', '#e4eaf2'], ground: '#e6ebf2', fog: '#dde4ee' },
-  neon:   { he: 'ניאון לילי', sky: ['#04050c', '#1a1c38'], ground: '#16171d', fog: '#11121f' },
+  meadow: { label: 'Meadow',        sky: ['#4f8fd6', '#d3e5f2'], ground: '#4d7a2e', fog: '#c4d8e6' },
+  desert: { label: 'Sunset Canyon', sky: ['#3f5f9a', '#f7a85e'], ground: '#c9a46c', fog: '#efc49a' },
+  snow:   { label: 'Snow',        sky: ['#7a97c0', '#e4eaf2'], ground: '#e6ebf2', fog: '#dde4ee' },
+  neon:   { label: 'Neon Night', sky: ['#04050c', '#1a1c38'], ground: '#16171d', fog: '#11121f' },
 };
 
 export const EVENTS = [
@@ -219,39 +219,39 @@ export const EVENTS = [
 // ---------- Skill tree ----------
 // effect(rank) returns { stats:{}, fx:{} }
 export const SKILL_BRANCHES = [
-  { id: 'power',   he: 'כוח',   color: '#ff5a4f' },
-  { id: 'control', he: 'שליטה', color: '#3fb6ff' },
-  { id: 'fortune', he: 'מזל',   color: '#3ddc84' },
+  { id: 'power',   label: 'Power',   color: '#ff5a4f' },
+  { id: 'control', label: 'Handling', color: '#3fb6ff' },
+  { id: 'fortune', label: 'Luck',   color: '#3ddc84' },
 ];
 export const SKILLS = [
   // Power
-  { id: 'p1', branch: 'power', row: 0, he: 'כיוונון מנוע',  desc: '+3 מהירות לדרגה', max: 5, req: null,        eff: r => ({ stats: { speed: 3 * r } }) },
-  { id: 'p2', branch: 'power', row: 1, he: 'זינוק מהיר',    desc: '+3 תאוצה לדרגה',  max: 5, req: ['p1', 2],   eff: r => ({ stats: { accel: 3 * r } }) },
-  { id: 'p3', branch: 'power', row: 2, he: 'מאסטר טורבו',   desc: '+3% מהירות מרבית לדרגה', max: 3, req: ['p2', 3], eff: r => ({ fx: { topSpeedPct: 3 * r } }) },
-  { id: 'p4', branch: 'power', row: 3, he: 'עומס ניטרו',    desc: '+10% עוצמת ניטרו לדרגה', max: 3, req: ['p3', 2], eff: r => ({ fx: { nitroPowerPct: 10 * r } }) },
-  { id: 'p5', branch: 'power', row: 4, he: 'מבער אחורי',    desc: 'בוסט ענק בזינוק + ניטרו מלא בכל הקפה', max: 1, req: ['p4', 3], eff: r => ({ fx: { launch: r, lapRefill: r } }) },
+  { id: 'p1', branch: 'power', row: 0, label: 'Engine Tune',  desc: '+3 Speed per rank', max: 5, req: null,        eff: r => ({ stats: { speed: 3 * r } }) },
+  { id: 'p2', branch: 'power', row: 1, label: 'Quick Launch',    desc: '+3 Accel per rank',  max: 5, req: ['p1', 2],   eff: r => ({ stats: { accel: 3 * r } }) },
+  { id: 'p3', branch: 'power', row: 2, label: 'Turbo Master',   desc: '+3% top speed per rank', max: 3, req: ['p2', 3], eff: r => ({ fx: { topSpeedPct: 3 * r } }) },
+  { id: 'p4', branch: 'power', row: 3, label: 'Nitro Overload',    desc: '+10% nitro power per rank', max: 3, req: ['p3', 2], eff: r => ({ fx: { nitroPowerPct: 10 * r } }) },
+  { id: 'p5', branch: 'power', row: 4, label: 'Afterburner',    desc: 'Huge launch boost + full nitro every lap', max: 1, req: ['p4', 3], eff: r => ({ fx: { launch: r, lapRefill: r } }) },
   // Control
-  { id: 'c1', branch: 'control', row: 0, he: 'היגוי חד',    desc: '+3 שליטה לדרגה', max: 5, req: null,      eff: r => ({ stats: { handling: 3 * r } }) },
-  { id: 'c2', branch: 'control', row: 1, he: 'אחיזה',       desc: '-15% האטה מחוץ לכביש לדרגה', max: 3, req: ['c1', 2], eff: r => ({ fx: { offroadResist: 15 * r } }) },
-  { id: 'c3', branch: 'control', row: 2, he: 'מלך הדריפט',  desc: 'דריפט ממלא ניטרו (חזק יותר בכל דרגה)', max: 3, req: ['c2', 2], eff: r => ({ fx: { driftNitro: r } }) },
-  { id: 'c4', branch: 'control', row: 3, he: 'סליפסטרים',   desc: 'בוסט כשנוסעים מאחורי יריב', max: 2, req: ['c3', 2], eff: r => ({ fx: { slipstream: r } }) },
-  { id: 'c5', branch: 'control', row: 4, he: 'קו רפאים',    desc: 'התנגשויות וקירות כמעט לא מאטים', max: 1, req: ['c4', 2], eff: r => ({ fx: { bumpResist: r, wallResist: r } }) },
+  { id: 'c1', branch: 'control', row: 0, label: 'Sharp Steering',    desc: '+3 Handling per rank', max: 5, req: null,      eff: r => ({ stats: { handling: 3 * r } }) },
+  { id: 'c2', branch: 'control', row: 1, label: 'Grip',       desc: '-15% off-road slowdown per rank', max: 3, req: ['c1', 2], eff: r => ({ fx: { offroadResist: 15 * r } }) },
+  { id: 'c3', branch: 'control', row: 2, label: 'Drift King',  desc: 'Drifting refills nitro (stronger each rank)', max: 3, req: ['c2', 2], eff: r => ({ fx: { driftNitro: r } }) },
+  { id: 'c4', branch: 'control', row: 3, label: 'Slipstream',   desc: 'Boost while driving behind a rival', max: 2, req: ['c3', 2], eff: r => ({ fx: { slipstream: r } }) },
+  { id: 'c5', branch: 'control', row: 4, label: 'Ghost Line',    desc: 'Collisions and walls barely slow you', max: 1, req: ['c4', 2], eff: r => ({ fx: { bumpResist: r, wallResist: r } }) },
   // Fortune
-  { id: 'f1', branch: 'fortune', row: 0, he: 'בר מזל',      desc: '+3 מזל לדרגה', max: 5, req: null,        eff: r => ({ stats: { luck: 3 * r } }) },
-  { id: 'f2', branch: 'fortune', row: 1, he: 'תלמיד חכם',   desc: '+10% XP לדרגה', max: 3, req: ['f1', 2],  eff: r => ({ fx: { xpPct: 10 * r } }) },
-  { id: 'f3', branch: 'fortune', row: 2, he: 'מתמקח',       desc: '+10% מטבעות לדרגה', max: 3, req: ['f2', 2], eff: r => ({ fx: { coinPct: 10 * r } }) },
-  { id: 'f4', branch: 'fortune', row: 3, he: 'צייד אוצרות', desc: '+12% סיכוי לפריט נוסף לדרגה', max: 3, req: ['f3', 2], eff: r => ({ fx: { lootChance: 12 * r } }) },
-  { id: 'f5', branch: 'fortune', row: 4, he: 'מגע הזהב',    desc: 'ניצחון מבטיח פריט נדיר ומעלה', max: 1, req: ['f4', 3], eff: r => ({ fx: { goldenTouch: r } }) },
+  { id: 'f1', branch: 'fortune', row: 0, label: 'Lucky',      desc: '+3 Luck per rank', max: 5, req: null,        eff: r => ({ stats: { luck: 3 * r } }) },
+  { id: 'f2', branch: 'fortune', row: 1, label: 'Fast Learner',   desc: '+10% XP per rank', max: 3, req: ['f1', 2],  eff: r => ({ fx: { xpPct: 10 * r } }) },
+  { id: 'f3', branch: 'fortune', row: 2, label: 'Haggler',       desc: '+10% coins per rank', max: 3, req: ['f2', 2], eff: r => ({ fx: { coinPct: 10 * r } }) },
+  { id: 'f4', branch: 'fortune', row: 3, label: 'Treasure Hunter', desc: '+12% extra item chance per rank', max: 3, req: ['f3', 2], eff: r => ({ fx: { lootChance: 12 * r } }) },
+  { id: 'f5', branch: 'fortune', row: 4, label: 'Golden Touch',    desc: 'A win guarantees a rare-or-better item', max: 1, req: ['f4', 3], eff: r => ({ fx: { goldenTouch: r } }) },
 ];
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
 // ---------- Shop crates ----------
 // phantom: chance that the part is from the crate-only Phantom Labs brand
 export const CRATES = [
-  { id: 'basic',     he: 'ארגז בסיסי',   price: 150,  minRarity: 0, legendaryBoost: 0,  phantom: 0.08, color: '#9aa4ae' },
-  { id: 'premium',   he: 'ארגז פרימיום',  price: 600,  minRarity: 2, legendaryBoost: 0,  phantom: 0.2,  color: '#3fa2ff' },
-  { id: 'phantom',   he: 'תיבת פנטום',    price: 1400, minRarity: 2, legendaryBoost: 4,  phantom: 1,    color: '#a259ff' },
-  { id: 'legendary', he: 'תיבת אגדות',   price: 2500, minRarity: 3, legendaryBoost: 12, phantom: 0.25, color: '#ff9a1f' },
+  { id: 'basic',     label: 'Basic Crate',   price: 150,  minRarity: 0, legendaryBoost: 0,  phantom: 0.08, color: '#9aa4ae' },
+  { id: 'premium',   label: 'Premium Crate',  price: 600,  minRarity: 2, legendaryBoost: 0,  phantom: 0.2,  color: '#3fa2ff' },
+  { id: 'phantom',   label: 'Phantom Crate',    price: 1400, minRarity: 2, legendaryBoost: 4,  phantom: 1,    color: '#a259ff' },
+  { id: 'legendary', label: 'Legend Crate',   price: 2500, minRarity: 3, legendaryBoost: 12, phantom: 0.25, color: '#ff9a1f' },
 ];
 // the parts shop sells specific items, but only up to this rarity (epic/legendary: crates & races only)
 export const SHOP_MAX_RARITY = 2;
