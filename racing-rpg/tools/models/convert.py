@@ -22,6 +22,11 @@ cmat = {}
 for k, (col, rough, metal) in CATS.items():
     m = bpy.data.materials.new('gs_' + k); m.diffuse_color = col; m.roughness = rough; m.metallic = metal
     cmat[k] = m
+# factory spoiler / wing pieces get their own copies of the materials (gs_<cat>__sp), so the game
+# can hide them when the player bolts on an aftermarket wing
+SP = re.compile(cfg['spoiler']) if cfg.get('spoiler') else None
+for k in CATS:
+    m2 = cmat[k].copy(); m2.name = 'gs_' + k + '__sp'; cmat[k + '__sp'] = m2
 def cat_for(obj, matname):
     for pat, c in cfg.get('objcat', {}).items():
         if re.search(pat, obj): return c
@@ -78,7 +83,8 @@ for o in list(bpy.data.objects):
     slots = [s.material.name if s.material else None for s in o.material_slots] or [None]
     tmp = bmesh.new(); tmp.from_mesh(me)
     cats = [cat_for(o.name, n) for n in slots]
-    for f in tmp.faces: f.material_index = list(CATS).index(cats[min(f.material_index, len(cats) - 1)])
+    spo = len(CATS) if SP and SP.search(o.name) else 0
+    for f in tmp.faces: f.material_index = list(CATS).index(cats[min(f.material_index, len(cats) - 1)]) + spo
     ratio = cfg.get('ratio', {}).get(o.name)
     if ratio:
         bmesh.ops.triangulate(tmp, faces=tmp.faces)
@@ -97,6 +103,7 @@ print('collected tris', keep_tris)
 mesh = bpy.data.meshes.new(cfg['id'])
 bm.to_mesh(mesh); bm.free()
 for k in CATS: mesh.materials.append(cmat[k])
+for k in CATS: mesh.materials.append(cmat[k + '__sp'])
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 ob = bpy.data.objects.new(cfg['id'], mesh)
 bpy.context.scene.collection.objects.link(ob)

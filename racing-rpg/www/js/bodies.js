@@ -310,11 +310,14 @@ function modelBody(g, PL, def, mdl) {
     headlight: M.headlight(), lens: M.lens(), taillight: M.taillight(), indicator: M.indicator(),
   };
   const fit = def.modelFit || {};
-  for (const [cat, geo] of Object.entries(mdl.cats)) {
+  let factory = null; // the model's own spoiler (materials *__sp): hidden when a wing is equipped
+  for (const [key, geo] of Object.entries(mdl.cats)) {
+    const sp = key.endsWith('__sp'), cat = sp ? key.slice(0, -4) : key;
     const o = mesh(geo, mats[cat] || M.trim(), 0, fit.y || 0, fit.z || 0);
     if (fit.s) o.scale.setScalar(fit.s);
     o.castShadow = cat !== 'glass' && cat !== 'lens';
-    g.add(o);
+    if (sp) { if (!factory) { factory = new THREE.Group(); factory.userData.factorySpoiler = true; g.add(factory); } factory.add(o); }
+    else g.add(o);
   }
 }
 

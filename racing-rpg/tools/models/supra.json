@@ -1,7 +1,44 @@
-{"id":"supra","blend":"../../../models-src/supra/Supra.blend","out":"../../www/models/supra",
- "source":{"title":"Toyota Supra 1995","url":"https://blendswap.com/blend/20275","license":"CC-BY-SA 3.0","author":"MAC2001"},
- "wheelbase":2.55,"target":42000,"maxSub":1,
- "exclude":["^Tire\\.","^Circle(\\.00[0-7]|\\.009|\\.01[0-2])?$","^Earth$","^Plane\\.0(09|10|13)$","^Toyota","^Camera","^Lamp"],
- "tyres":"^Tire\\.00[0-3]$",
- "matmap":{"Car Paint":"paint","Matte":"black","Glass":"glass","Clear":"lens","Headlight":"black","Dark Chrome":"trim","Chrome.*":"chrome","Exhaust":"chrome","Red ?":"taillight","Orange.*":"indicator","White":"headlight","Bottom":"black","Interior":"black","Key":"black","Headlight Bulb":"headlight","Main Headlight":"headlight"},
- "default":"black"}
+{
+ "id": "supra",
+ "blend": "../../../models-src/supra/Supra.blend",
+ "out": "../../www/models/supra",
+ "source": {
+  "title": "Toyota Supra 1995",
+  "url": "https://blendswap.com/blend/20275",
+  "license": "CC-BY-SA 3.0",
+  "author": "MAC2001"
+ },
+ "wheelbase": 2.55,
+ "target": 42000,
+ "maxSub": 1,
+ "exclude": [
+  "^Tire\\.",
+  "^Circle(\\.00[0-7]|\\.009|\\.01[0-2])?$",
+  "^Earth$",
+  "^Plane\\.0(09|10|13)$",
+  "^Toyota",
+  "^Camera",
+  "^Lamp"
+ ],
+ "tyres": "^Tire\\.00[0-3]$",
+ "matmap": {
+  "Car Paint": "paint",
+  "Matte": "black",
+  "Glass": "glass",
+  "Clear": "lens",
+  "Headlight": "black",
+  "Dark Chrome": "trim",
+  "Chrome.*": "chrome",
+  "Exhaust": "chrome",
+  "Red ?": "taillight",
+  "Orange.*": "indicator",
+  "White": "headlight",
+  "Bottom": "black",
+  "Interior": "black",
+  "Key": "black",
+  "Headlight Bulb": "headlight",
+  "Main Headlight": "headlight"
+ },
+ "default": "black",
+ "spoiler": "^(Plane|Body\\.01[5-8])$"
+}

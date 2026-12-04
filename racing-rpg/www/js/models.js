@@ -43,6 +43,7 @@ export async function preloadModels() {
       });
       for (const k in cats) cats[k] = cats[k].length === 1 ? cats[k][0] : mergeGeos(cats[k]);
       if (cats.paint) addLiveryUV(cats.paint);
+      if (cats.paint__sp) wingUV(cats.paint__sp);
       loaded[id] = { cats };
     } catch (e) {
       console.warn('model', id, 'failed to load, using the built-in body', e);
@@ -131,6 +132,13 @@ function addLiveryUV(g) {
     uv[i * 2 + 1] = (z + 3) / 6;
   }
   g.userData.side = { H, half, bin };
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+/** a wing is seen from above: stripes run straight across it by |x| */
+function wingUV(g) {
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.abs(p.getX(i)) / 2.6; uv[i * 2 + 1] = (p.getZ(i) + 3) / 6; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 

@@ -405,7 +405,11 @@ export function buildCar(bodyId, paint, items = {}, livery = null) {
   }
   if (items.wheels && items.wheels.brand === 'grizzly') chassis.position.y = def.wheelR * 0.06;
 
-  if (items.spoiler) chassis.add(buildSpoiler(def, items.spoiler, ud));
+  if (items.spoiler) {
+    chassis.add(buildSpoiler(def, items.spoiler, ud));
+    // a bolt-on wing replaces the model's factory spoiler instead of stacking on top of it
+    chassis.children.filter(o => o.userData.factorySpoiler).forEach(o => chassis.remove(o));
+  }
   const bump = buildBumper(def, items.bumper, ud); if (bump) chassis.add(bump);
   if (items.turbo) {
     chassis.add(buildTurbo(def, items.turbo, ud));
