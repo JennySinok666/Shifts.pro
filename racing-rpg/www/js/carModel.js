@@ -154,12 +154,17 @@ function kitMesh(name, mat, width, { hScale = 1, depth = null, flip = false } = 
 // spoiler look -> kit part (5 = Phantom keeps its own glowing design)
 const KIT_SPOILER = {
   0: { name: 'spoiler_gt', h: 1 }, 1: { name: 'spoiler_duck', h: 0.6 }, 2: { name: 'spoiler_twin', h: 1 },
-  4: { name: 'spoiler_roof', h: 0.45 }, // 3 (swan neck) keeps the built-in design: the kit wing does not sit on a trunk
+  4: { name: 'spoiler_roof', h: 0.45 },
+  // looks without their own library part reuse the closest one (only library parts are shown on cars)
+  3: { name: 'spoiler_twin', h: 1 }, 5: { name: 'spoiler_gt', h: 1 },
 };
 const KIT_BUMPER = {
   0: { name: 'bumper_splitter', w: 1.0, mat: 'carbon' }, 1: { name: 'bumper_lip', w: 1.0, mat: 'carbon' },
   3: { name: 'bumper_chrome', w: 0.98, mat: 'chrome' }, 4: { name: 'bumper_bull', w: 0.8, mat: 'black' },
 };
+
+// false: only parts that come from the 3D part library are drawn on the car
+const SHOW_ALL_PARTS = false;
 
 function buildSpoiler(def, item, ud) {
   const g = new THREE.Group();
@@ -237,7 +242,8 @@ function buildBumper(def, item, ud) {
   // heights are authored for a low sports car (nose 0.22 .. 0.9 m) and remapped to this car's nose
   const fb = def.mount.frontBot, ft = def.mount.frontTop;
   const Y = y => fb + (y - 0.22) * (ft - fb) / 0.68;
-  const kb = KIT_BUMPER[look === 5 || look === 2 ? -1 : Math.min(look, 4)];
+  // only library parts are shown: skid plate -> bull bar, Phantom -> splitter
+  const kb = KIT_BUMPER[look === 5 ? 0 : look === 2 ? 4 : Math.min(look, 4)];
   const mat = kb && (kb.mat === 'carbon' ? (b.id === 'apex' ? main : M.carbon()) : kb.mat === 'chrome' ? M.chrome() : M.matteBlack());
   const kmb = kb && kitMesh(kb.name, mat, W * kb.w, { hScale: look === 4 ? Math.max(0.6, (ft - fb) / 0.7) : 1, flip: kb.flip });
   if (kmb) {
@@ -442,12 +448,12 @@ export function buildCar(bodyId, paint, items = {}, livery = null) {
   ];
   for (const [x, z, side, front] of wheelPos) {
     const pivot = new THREE.Group();
-    pivot.position.set(x, def.wheelR * (items.wheels && items.wheels.brand === 'grizzly' ? 1.06 : 1), z);
-    pivot.add(buildWheel(def, side, items.wheels, ud));
+    pivot.position.set(x, def.wheelR, z);
+    // rims, turbo, nitro and exhaust parts have no library model yet: they change stats only
+    pivot.add(buildWheel(def, side, SHOW_ALL_PARTS ? items.wheels : undefined, ud));
     root.add(pivot);
     if (front) ud.frontWheels.push(pivot);
   }
-  if (items.wheels && items.wheels.brand === 'grizzly') chassis.position.y = def.wheelR * 0.06;
 
   if (items.spoiler) {
     chassis.add(buildSpoiler(def, items.spoiler, ud));
@@ -455,13 +461,13 @@ export function buildCar(bodyId, paint, items = {}, livery = null) {
     chassis.children.filter(o => o.userData.factorySpoiler).forEach(o => chassis.remove(o));
   }
   const bump = buildBumper(def, items.bumper, ud); if (bump) chassis.add(bump);
-  if (items.turbo) {
+  if (SHOW_ALL_PARTS && items.turbo) {
     chassis.add(buildTurbo(def, items.turbo, ud));
     // a turbo part replaces factory hood scoops
     const rm = []; chassis.traverse(o => { if (o.name === 'stockScoop') rm.push(o); }); rm.forEach(o => o.parent.remove(o));
   }
-  if (items.nitro) chassis.add(buildNitro(def, items.nitro, ud));
-  chassis.add(buildExhaust(def, items.exhaust, ud));
+  if (SHOW_ALL_PARTS && items.nitro) chassis.add(buildNitro(def, items.nitro, ud));
+  chassis.add(buildExhaust(def, SHOW_ALL_PARTS ? items.exhaust : undefined, ud));
 
   // bake all static parts into one mesh per material (wheels merge into their spinning hubs)
   mergeStatic(chassis);

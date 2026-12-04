@@ -45,7 +45,7 @@ export function newGame(carId) {
     shop: null,
     paint: car.defaultPaint,
     level: 1, xp: 0, coins: 200, skillPoints: 1,
-    skills: {},
+    skills: {}, skillTree: 2,
     inventory: [],
     equipped: {},
     record: { races: 0, wins: 0, podiums: 0 },
@@ -77,6 +77,13 @@ export function load() {
     state.liveries = state.liveries || {};
     if (!state.livery) state.livery = CAR_BY_ID[state.carId].livery || 'none';
     if (!state.raceNum) state.raceNum = 2 + Math.floor(Math.random() * 97);
+    // skill tree v2 (racing abilities): refund every point spent on the old tree once
+    if ((state.skillTree || 1) < 2) {
+      let spent = 0;
+      for (const id in state.skills) spent += state.skills[id] || 0;
+      state.skills = {}; state.skillPoints = (state.skillPoints || 0) + spent; state.skillTree = 2;
+      if (spent) state.skillsRefunded = spent;
+    }
     return state;
   } catch { return null; }
 }
@@ -384,11 +391,28 @@ export function buyCrate(crate) {
 }
 
 // ---------- AI stat generation ----------
-export function aiStats(event, carBase) {
+/** rival stats: the event's level sets a floor, and rivals keep up with the player's build
+ *  (so a fully upgraded car still has to race, not just cruise to the win) */
+export function aiStats(event, carBase, playerStats = null) {
   const L = event.level;
   const out = {};
   for (const k of STAT_KEYS) {
-    out[k] = carBase[k] + (6 + 4.2 * L) * event.diff * rand(0.85, 1.12);
+    const floor = carBase[k] + (6 + 4.2 * L) * event.diff * rand(0.85, 1.12);
+    // matched in "real performance" (the race saturates stats at ~140 points), a few % behind the player
+    const f = (0.84 + 0.1 * Math.min(1.2, event.diff)) * rand(0.95, 1.04);
+    const ps = 1 - Math.exp(-Math.max(0, (playerStats && playerStats[k]) || 0) / 140);
+    const match = playerStats ? -140 * Math.log(1 - Math.min(0.995, ps * f)) : 0;
+    out[k] = Math.max(floor, match);
   }
   return out;
+}
+/** rivals get racing abilities too: a random brand's set bonuses (more of them in later events) */
+export function aiFx(event) {
+  const fx = {};
+  const tiers = Math.min(3, Math.max(1, Math.floor(event.level / 5) + (Math.random() < 0.5 ? 1 : 0)));
+  const b = pick(BRANDS);
+  for (let i = 0; i < tiers; i++) if (b.bonuses[i].fx) addFx(fx, b.bonuses[i].fx);
+  if (Math.random() < 0.3 + event.level * 0.02) addFx(fx, { cornerEntry: 3 * Math.ceil(Math.random() * 3) });
+  if (Math.random() < event.level * 0.025) addFx(fx, { armor: 15 });
+  return fx;
 }

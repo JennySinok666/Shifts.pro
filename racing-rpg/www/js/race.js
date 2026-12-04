@@ -1,11 +1,12 @@
 // ============================================================
-//  Race engine: arcade physics, AI opponents, nitro, drift, HUD
+//  Race engine: semi-automatic driving (lanes + nitro), power-ups,
+//  arcade physics, AI opponents, HUD
 // ============================================================
 import * as THREE from '../vendor/three.min.js';
 import { Track, ROAD_W, OFFROAD } from './track.js';
 import { buildCar, animateCar, blobTexture } from './carModel.js';
 import { CARS, BRANDS, SLOT_IDS, RARITIES } from './data.js';
-import { aiStats, genItem, pick, rand } from './state.js';
+import { aiStats, aiFx, genItem, pick, rand } from './state.js';
 import { sfx, engineStart, engineSet, engineStop } from './audio.js';
 import { renderFrame, gfx } from './post.js';
 import { M } from './look.js';
@@ -20,20 +21,33 @@ const crossK = (rx, rz, nx, nz) => rz * nx - rx * nz;
 const AI_NAMES = ['Blaze', 'Kira', 'Rook', 'Viper', 'Nova', 'Tank', 'Juno', 'Moss', 'Echo', 'Rex', 'Pixel', 'Duke'];
 const AI_PAINTS = ['#ff7a00', '#00c2a8', '#8f5bff', '#e3e3e3', '#ff2e63', '#39d353', '#ffd000', '#4d96ff'];
 
-// soft cap: past 100 points each stat gives half value, past 250 a quarter
-const soft = v => v <= 100 ? v : v <= 250 ? 100 + (v - 100) * 0.5 : 175 + (v - 250) * 0.25;
+// stats saturate: every point helps, but no build can push the car past what it can handle
+const sat = (v, k = 140) => 1 - Math.exp(-Math.max(0, v || 0) / k);
+
+// three lanes; the driver picks the lane, the car steers, brakes and accelerates by itself
+export const LANES = [-5.2, 0, 5.2];
+
+export const POWERUPS = {
+  missile:  { icon: '🚀', name: 'Missile',       w: [2, 4] },   // weights: [leading, at the back]
+  slow:     { icon: '🐌', name: 'Time Warp',     w: [0.5, 2.5] },
+  infnitro: { icon: '♾️', name: 'Endless Nitro', w: [1, 2.5] },
+  shield:   { icon: '🛡️', name: 'Shield',        w: [3, 1] },
+  boost:    { icon: '⚡', name: 'Mega Boost',    w: [1.5, 3] },
+  oil:      { icon: '🛢️', name: 'Oil Slick',     w: [3, 0.5] },
+};
+const STRONG = new Set(['missile', 'slow', 'infnitro', 'boost']);
 
 function derive(raw, fx = {}) {
-  const stats = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, soft(v)]));
-  const top = (34 + stats.speed * 0.22) * (1 + (fx.topSpeedPct || 0) / 100);
+  const s = k => sat(raw[k]);
   return {
-    top,
-    accel: 9 + stats.accel * 0.11,
-    turn: 1.3 + stats.handling * 0.009,
-    scrub: Math.max(0.03, 0.16 - stats.handling * 0.0009), // speed lost while steering
-    grip: 7 + stats.handling * 0.03, // how fast sideways sliding is killed (1/s)
-    nitroDrain: 100 / (2.6 + stats.nitro * 0.022),
-    nitroPower: 1 + (0.26 + stats.nitro * 0.0018) * (1 + (fx.nitroPowerPct || 0) / 100),
+    top: (36 + 34 * s('speed')) * (1 + Math.min(20, fx.topSpeedPct || 0) / 100),
+    accel: 8 + 10 * s('accel'),
+    turn: 1.6 + 0.8 * s('handling'),
+    corner: 0.85 + 0.4 * s('handling'), // how fast the car can take a corner
+    scrub: 0.1 - 0.06 * s('handling'),
+    grip: 8 + 8 * s('handling'),
+    nitroDrain: 100 / (2.8 + 3.4 * s('nitro')),
+    nitroPower: 1 + (0.2 + 0.16 * s('nitro')) * (1 + Math.min(80, fx.nitroPowerPct || 0) / 100),
     offroad: 0.5 + 0.5 * Math.min(1, (fx.offroadResist || 0) / 100),
     fx,
   };
@@ -46,7 +60,7 @@ export class Race {
     this.hooks = hooks; // { onFinish(result), onQuit() }
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2000);
-    this.track = new Track(event.seed, event.theme);
+    this.track = new Track(event.seed, event.theme, event.layout);
     this.track.buildScene(this.scene, renderer);
     this.time = 0;
     this.raceTime = 0;
@@ -76,7 +90,7 @@ export class Race {
       this.makeCar({
         name: names[i], isPlayer: false, body: car.body, mass: car.mass, paint: pick(AI_PAINTS), items,
         livery: Math.random() < 0.6 ? { type: pick(['twin', 'wide', 'side', 'race', 'race', 'tone']), num: 2 + Math.floor(Math.random() * 97) } : null,
-        stats: aiStats(event, car.base), fx: {},
+        stats: aiStats(event, car.base, player.stats), fx: aiFx(event),
       });
     }
     this.player = pc;
@@ -95,6 +109,7 @@ export class Race {
       const along = this.track.length - 12 - row * 9;
       const idx = along / this.track.spacing;
       const p = this.track.pointAt(idx, col * 3.6);
+      c.lane = col < 0 ? 0 : 2; c.laneOff = col * 3.6;
       c.x = p.x; c.z = p.z;
       const t = this.track.tan[this.track.wrap(Math.round(idx))];
       c.heading = Math.atan2(t.x, t.z);
@@ -104,8 +119,10 @@ export class Race {
     });
 
     this.setupParticles();
+    this.setupPowerups();
     this.buildHud();
     this.el.cd.textContent = '3';
+    this.feed('◀ ▶ change lanes · 🔥 hold for nitro · ❓ grab boxes, tap ITEM to use');
     this.bindKeys();
     this.updateCamera(1, true);
   }
@@ -128,7 +145,8 @@ export class Race {
       roll: 0, pitch: 0, rollV: 0, pitchV: 0, bumpY: 0,
       nitro: o.isPlayer ? 50 : 40, nitroOn: false, needRelease: false, launchT: 0,
       idx: 0, along: 0, prevAlong: 0, lap: 0, finished: false, finishTime: 0,
-      ai: { offset: rand(-4, 4), target: rand(-4, 4), timer: rand(1, 3), skill: rand(0.9, 1.05) },
+      ai: { timer: rand(1, 3), skill: rand(0.95, 1.02), nitroAt: rand(30, 80), itemT: 0, nitro: false },
+      lane: 1, laneOff: 0, lat: 0, items: [], slowT: 0, stunT: 0, shieldT: 0, infT: 0, megaT: 0, cornerT: 9, place: 1,
       bumpCd: 0, wallCd: 0, slip: 0, prevLong: 0,
     };
     // brake lights: own copy of the shared taillight material so only this car lights up
@@ -154,6 +172,222 @@ export class Race {
     });
     this.cars.push(car);
     return car;
+  }
+
+  // ---------------- power-ups ----------------
+  setupPowerups() {
+    const tr = this.track;
+    this.projectiles = []; this.hazards = []; this.boxes = []; this.roll = 0; this.emojiTex = {};
+    // item boxes: a row across all lanes every ~240 m
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const x = cv.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, '#7a5cff'); g.addColorStop(1, '#22d3ff');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#fff'; x.lineWidth = 10; x.strokeRect(5, 5, 118, 118);
+    x.fillStyle = '#fff'; x.font = 'bold 92px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 64, 70);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.9, transparent: true, opacity: 0.88, roughness: 0.25 });
+    const geo = new THREE.BoxGeometry(1.25, 1.25, 1.25);
+    for (let a = 150; a < tr.length - 80; a += 240) {
+      const idx = a / tr.spacing;
+      for (const lat of LANES) {
+        const p = tr.pointAt(idx, lat);
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(p.x, 1.1, p.z); m.castShadow = true;
+        m.rotation.set(0.5, Math.random() * 6, 0.3);
+        this.scene.add(m);
+        this.boxes.push({ x: p.x, z: p.z, cd: 0, mesh: m, ph: Math.random() * 6 });
+      }
+    }
+    // shield bubbles and status icons per car
+    for (const c of this.cars) {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0.5, 1.4, 2.6), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+      sh.scale.set(c.hw + 0.6, 1.1, c.hl + 0.7); sh.position.set(0, 0.7, c.cOff); sh.visible = false;
+      c.mesh.add(sh); c.shieldMesh = sh;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false }));
+      sp.scale.setScalar(1.3); sp.position.set(0, 2.6 + c.camLift, c.cOff); sp.visible = false;
+      c.mesh.add(sp); c.statusSprite = sp; c.statusIcon = '';
+    }
+  }
+
+  emoji(ch) {
+    if (!this.emojiTex[ch]) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+      const x = cv.getContext('2d');
+      x.font = '72px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 48, 54);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      this.emojiTex[ch] = t;
+    }
+    return this.emojiTex[ch];
+  }
+
+  /** pick a power-up: cars at the back get the strong ones, Box Magnet improves the odds */
+  rollPowerup(c) {
+    const n = this.cars.length, pos = n > 1 ? (c.place - 1) / (n - 1) : 0;
+    const luck = c.d.fx.itemLuck || 0;
+    const ids = Object.keys(POWERUPS);
+    const w = ids.map(id => { const [a, b] = POWERUPS[id].w; return (a + (b - a) * pos) * (STRONG.has(id) ? 1 + 0.35 * luck : 1); });
+    let r = Math.random() * w.reduce((x, y) => x + y, 0);
+    for (let i = 0; i < ids.length; i++) { r -= w[i]; if (r <= 0) return ids[i]; }
+    return ids[0];
+  }
+  giveItem(c, id = this.rollPowerup(c)) {
+    if (c.items.length >= 1 + (c.d.fx.itemSlots || 0)) return;
+    c.items.push(id);
+    if (c.isPlayer) { this.roll = 0.7; sfx('loot'); }
+    else c.ai.itemT = rand(0.6, 3);
+  }
+
+  feed(msg) {
+    const el = document.createElement('div');
+    el.className = 'feed-msg'; el.textContent = msg;
+    this.el.feed.prepend(el);
+    while (this.el.feed.children.length > 3) this.el.feed.lastChild.remove();
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  useItem(c) {
+    const id = c.items.shift();
+    if (!id) return;
+    const P = POWERUPS[id], who = c.isPlayer ? 'You' : c.name;
+    if (c.isPlayer) sfx('equip');
+    if (id === 'missile') {
+      // at the car one place ahead; the leader fires backwards at second place
+      const target = this.order[c.place - 2] || this.order[c.place];
+      if (!target) return;
+      const m = new THREE.Group();
+      m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.6, roughness: 0.3 })));
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0x550000 }));
+      nose.position.z = 0.75; m.add(nose);
+      const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTexture(), color: new THREE.Color(4, 1.6, 0.4), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      fl.scale.setScalar(1.4); fl.position.z = -0.7; m.add(fl);
+      m.position.set(c.x, 1.0, c.z);
+      this.scene.add(m);
+      this.projectiles.push({ x: c.x, z: c.z, h: c.heading, owner: c, target, t: 0, mesh: m, v: Math.max(70, c.speed + 35) });
+      if (c.isPlayer) this.feed(`🚀 Missile fired at ${target.isPlayer ? 'you' : target.name}!`);
+      else if (target.isPlayer) this.feed(`⚠️ ${c.name} fired a missile at you!`);
+    } else if (id === 'slow') {
+      for (const o of this.cars) if (o !== c) this.hit(o, 'slow', c);
+      this.feed(c.isPlayer ? '🐌 Time Warp! Everyone else slows down' : `🐌 ${c.name} slowed everyone down!`);
+    } else if (id === 'infnitro') {
+      c.infT = 10; c.nitro = 100;
+      if (c.isPlayer) this.feed('♾️ Endless nitro for 10 seconds!');
+      else if (c.place < this.player.place) this.feed(`♾️ ${c.name} has endless nitro`);
+    } else if (id === 'shield') {
+      c.shieldT = 8;
+      if (c.isPlayer) this.feed('🛡️ Shield up!');
+    } else if (id === 'boost') {
+      c.megaT = 3; if (c.isPlayer) sfx('nitro');
+      if (c.isPlayer) this.feed('⚡ Mega boost!');
+    } else if (id === 'oil') {
+      const b = -(c.hl + 3.5);
+      const m = new THREE.Mesh(new THREE.CircleGeometry(1.9, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.92 }));
+      const x = c.x + Math.sin(c.heading) * b, z = c.z + Math.cos(c.heading) * b;
+      m.position.set(x, 0.04, z); this.scene.add(m);
+      this.hazards.push({ x, z, owner: c, t: 25, mesh: m });
+      if (c.isPlayer) this.feed('🛢️ Oil slick dropped');
+    }
+    void who; void P;
+  }
+
+  /** an attack lands on car o (shield blocks it, armor softens it) */
+  hit(o, kind, from) {
+    if (o.finished) return;
+    if (o.shieldT > 0) {
+      o.shieldT = 0;
+      if (o.isPlayer) this.feed('🛡️ Your shield blocked it!');
+      else if (from.isPlayer && kind !== 'slow') this.feed(`🛡️ ${o.name}'s shield blocked it`);
+      return;
+    }
+    const k = 1 - Math.min(0.8, (o.d.fx.armor || 0) / 100);
+    if (kind === 'slow') { o.slowT = 3 * k; if (o.isPlayer) this.shake = 0.15; return; }
+    const spin = (Math.random() < 0.5 ? -1 : 1);
+    if (kind === 'missile') {
+      o.stunT = 1.5 * k;
+      o.vx *= 0.35 + 0.4 * (1 - k); o.vz *= 0.35 + 0.4 * (1 - k);
+      o.yawRate = clamp(o.yawRate + spin * 3 * k, -3.5, 3.5);
+      this.spark(o.x, 1, o.z, 24, 0, 0);
+      for (let i = 0; i < 6; i++) this.puff(o.x + rand(-1, 1), 0.8 + Math.random(), o.z + rand(-1, 1), i < 3 ? 0xff7a1a : 0x555555, 2.4, 0.9);
+      if (o.isPlayer) { this.shake = 0.9; sfx('bump'); this.feed(`💥 ${from.name} hit you with a missile!`); }
+      else if (from.isPlayer) { sfx('bump'); this.feed(`🎯 Direct hit on ${o.name}!`); }
+    } else if (kind === 'oil') {
+      o.stunT = 1.1 * k;
+      o.yawRate = clamp(o.yawRate + spin * 3.2 * k, -3.5, 3.5);
+      if (o.isPlayer) { this.shake = 0.4; sfx('bump'); this.feed(from.isPlayer ? '🛢️ You slid on your own oil!' : `🛢️ You hit ${from.name}'s oil!`); }
+      else if (from.isPlayer) this.feed(`🛢️ ${o.name} slid on your oil!`);
+    }
+  }
+
+  updatePowerups(dt, racing) {
+    const t = this.time;
+    for (const b of this.boxes) {
+      if (b.cd > 0) {
+        b.cd -= dt;
+        b.mesh.visible = b.cd <= 0.5;
+        if (b.mesh.visible) b.mesh.scale.setScalar(1 - b.cd * 2);
+      }
+      b.mesh.rotation.y += dt * 1.8;
+      b.mesh.position.y = 1.15 + Math.sin(t * 2.6 + b.ph) * 0.15;
+      if (!racing || b.cd > 0) continue;
+      for (const c of this.cars) {
+        if ((c.x - b.x) ** 2 + (c.z - b.z) ** 2 > 3.6) continue;
+        b.cd = 4; b.mesh.visible = false;
+        this.spark(b.x, 1.1, b.z, 8, c.vx, c.vz);
+        if (!c.finished) this.giveItem(c);
+        break;
+      }
+    }
+    if (this.roll > 0) this.roll -= dt;
+    // missiles home in on their target
+    for (const p of this.projectiles) {
+      p.t += dt;
+      const tg = p.target, dx = tg.x - p.x, dz = tg.z - p.z, dist = Math.hypot(dx, dz);
+      const want = Math.atan2(dx, dz);
+      let dh = Math.atan2(Math.sin(want - p.h), Math.cos(want - p.h));
+      p.h += clamp(dh, -6 * dt, 6 * dt);
+      p.v = Math.max(p.v, tg.speed + 25);
+      p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt;
+      p.mesh.position.set(p.x, 1.0, p.z); p.mesh.rotation.y = p.h;
+      if (Math.random() < 0.8) this.puff(p.x, 1.0, p.z, 0xcccccc, 0.9, 0.5);
+      if (dist < 2.4) { p.dead = true; this.hit(tg, 'missile', p.owner); }
+      else if (p.t > 9) p.dead = true;
+    }
+    this.projectiles = this.projectiles.filter(p => { if (p.dead) { this.scene.remove(p.mesh); p.mesh.traverse(o => o.geometry && o.geometry.dispose()); } return !p.dead; });
+    // oil slicks
+    for (const h of this.hazards) {
+      h.t -= dt;
+      for (const c of this.cars) {
+        if (c.stunT > 0 || (h.owner === c && h.t > 23.5)) continue;
+        if ((c.x - h.x) ** 2 + (c.z - h.z) ** 2 < 3.4) { this.hit(c, 'oil', h.owner); h.t = Math.min(h.t, 0.4); }
+      }
+      if (h.t <= 0) { this.scene.remove(h.mesh); h.mesh.geometry.dispose(); h.dead = true; }
+    }
+    this.hazards = this.hazards.filter(h => !h.dead);
+    // shields and status icons
+    for (const c of this.cars) {
+      c.shieldMesh.visible = c.shieldT > 0 && (c.shieldT > 1.5 || Math.sin(t * 25) > 0);
+      if (c.shieldMesh.visible) c.shieldMesh.material.opacity = 0.18 + Math.sin(t * 6) * 0.06;
+      const ic = c.stunT > 0 ? '💫' : c.slowT > 0 ? '🐌' : c.infT > 0 ? '♾️' : c.megaT > 0 ? '⚡' : '';
+      if (ic !== c.statusIcon) {
+        c.statusIcon = ic;
+        c.statusSprite.visible = !!ic;
+        if (ic) { c.statusSprite.material.map = this.emoji(ic); c.statusSprite.material.needsUpdate = true; }
+      }
+      if (ic) c.statusSprite.position.y = 2.6 + c.camLift + Math.sin(t * 4) * 0.1;
+    }
+  }
+
+  updateItemHud(p) {
+    const el = this.el;
+    const ids = Object.keys(POWERUPS);
+    const icon = this.roll > 0 ? POWERUPS[ids[Math.floor(this.time * 14) % ids.length]].icon : p.items.length ? POWERUPS[p.items[0]].icon : '?';
+    if (el.itemIc.textContent !== icon) el.itemIc.textContent = icon;
+    el.item.classList.toggle('empty', !p.items.length);
+    el.item.classList.toggle('ready', p.items.length > 0 && this.roll <= 0);
+    const second = p.items[1] ? POWERUPS[p.items[1]].icon : '';
+    if (el.item2.textContent !== second) el.item2.textContent = second;
   }
 
   progress(c) { return (c.lap - 1) * this.track.length + c.along; }
@@ -229,13 +463,23 @@ export class Race {
   }
   key(e, v) {
     const k = e.key.toLowerCase();
-    if (k === 'arrowleft' || k === 'a') this.input.left = v;
-    else if (k === 'arrowright' || k === 'd') this.input.right = v;
-    else if (k === 'arrowdown' || k === 's') this.input.brake = v;
+    if (k === 'arrowleft' || k === 'a') { if (v && !e.repeat) this.changeLane(-1); }
+    else if (k === 'arrowright' || k === 'd') { if (v && !e.repeat) this.changeLane(1); }
     else if (k === ' ' || k === 'shift' || k === 'arrowup' || k === 'w') this.input.nitro = v;
+    else if (k === 'arrowdown' || k === 's' || k === 'e' || k === 'enter') { if (v && !e.repeat) this.playerItem(); }
     else if (k === 'escape' && v) this.togglePause();
     else return;
     e.preventDefault();
+  }
+  changeLane(dir) {
+    const c = this.player;
+    if (this.paused || c.finished || Race.autopilot) return;
+    const l = clamp(c.lane + dir, 0, LANES.length - 1);
+    if (l !== c.lane) { c.lane = l; sfx('click'); }
+  }
+  playerItem() {
+    if (this.paused || this.countdown > 0.6 || this.roll > 0 || !this.player.items.length) return;
+    this.useItem(this.player);
   }
 
   // ---------------- HUD ----------------
@@ -254,12 +498,13 @@ export class Race {
       <div class="toast-race" data-toast></div>
       <div class="hud-speed"><canvas class="gauge" width="300" height="300"></canvas><span data-speed>0</span><small>km/h</small>
       </div>
+      <div class="feed" data-feed></div>
       <div class="touch-left">
-        <button class="tbtn" data-k="left">◀</button>
-        <button class="tbtn" data-k="right">▶</button>
+        <button class="tbtn" data-lane="-1">◀</button>
+        <button class="tbtn" data-lane="1">▶</button>
       </div>
       <div class="touch-right">
-        <button class="tbtn brake" data-k="brake">BRAKE</button>
+        <button class="tbtn item empty" data-item><span data-itemic>?</span><small>ITEM</small><i data-item2></i></button>
         <button class="tbtn nitro" data-k="nitro">🔥<br>NITRO</button>
       </div>
       <div class="pause-menu hidden" data-menu>
@@ -270,7 +515,13 @@ export class Race {
     document.getElementById('app').appendChild(hud);
     this.hud = hud;
     const q = s => hud.querySelector(s);
-    this.el = { pos: q('[data-pos]'), lap: q('[data-lap]'), time: q('[data-time]'), speed: q('[data-speed]'), cd: q('[data-cd]'), toast: q('[data-toast]'), menu: q('[data-menu]') };
+    this.el = { pos: q('[data-pos]'), lap: q('[data-lap]'), time: q('[data-time]'), speed: q('[data-speed]'), cd: q('[data-cd]'), toast: q('[data-toast]'), menu: q('[data-menu]'),
+      item: q('[data-item]'), itemIc: q('[data-itemic]'), item2: q('[data-item2]'), feed: q('[data-feed]') };
+    hud.querySelectorAll('[data-lane]').forEach(b => b.addEventListener('pointerdown', e => {
+      e.preventDefault(); this.changeLane(+b.dataset.lane);
+      b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 140);
+    }));
+    this.el.item.addEventListener('pointerdown', e => { e.preventDefault(); this.playerItem(); });
     hud.querySelectorAll('[data-k]').forEach(b => {
       const k = b.dataset.k;
       const on = (e) => { e.preventDefault(); this.input[k] = 1; b.classList.add('on'); };
@@ -332,8 +583,11 @@ export class Race {
     if (racing) this.raceTime += dt;
     this.perfWatch(racing);
 
+    this.order = this.standings();
+    this.order.forEach((c, i) => { c.place = i + 1; });
     const h = dt / SUBSTEPS;
     for (const c of this.cars) this.controlCar(c, dt, racing);
+    this.updatePowerups(dt, racing);
     for (let k = 0; k < SUBSTEPS; k++) {
       for (const c of this.cars) this.integrate(c, h, racing);
       this.collisions();
@@ -348,6 +602,7 @@ export class Race {
 
   onGo() {
     for (const c of this.cars) {
+      if (c.d.fx.starterItem) this.giveItem(c);
       if (c.isPlayer && c.d.fx.launch) { c.launchT = 1.2 + 0.6 * c.d.fx.launch; this.toast('🚀 Turbo launch!'); }
       else if (!c.isPlayer && Math.random() < 0.3) c.launchT = 0.6;
       else this.setSpeed(c, 2);
@@ -355,24 +610,25 @@ export class Race {
   }
   setSpeed(c, v) { c.vx = Math.sin(c.heading) * v; c.vz = Math.cos(c.heading) * v; c.speed = v; }
 
-  /** once per frame: input, nitro state machine, targets */
+  /** once per frame: lane choice, autopilot, nitro state machine, power-up effects, targets */
   controlCar(c, dt, racing) {
     const d = c.d, tr = this.track;
-    let steerIn = 0, brake = 0, wantNitro = false;
-    if (c.isPlayer && !c.finished && !Race.autopilot) {
-      steerIn = this.input.right - this.input.left;
-      brake = this.input.brake;
-      wantNitro = !!this.input.nitro;
-    } else {
-      ({ steerIn, brake, wantNitro } = this.aiControl(c, dt));
-    }
-    c.brake = brake;
+    const pr = tr.project(c.x, c.z, c.idx);
+    c.idx = pr.idx; c.lat = pr.lateral;
+    c.offroad = Math.abs(pr.lateral) > ROAD_W / 2 + 0.6;
+    const auto = !c.isPlayer || c.finished || Race.autopilot;
+    if (auto && racing) this.aiDecide(c, dt);
+    const wantNitro = auto ? c.ai.nitro : !!this.input.nitro;
+    const { steerIn, brake, cap } = this.autoDrive(c, dt);
+    c.brake = brake; c.cap = cap;
     if (!racing) { c.vx = c.vz = c.speed = 0; c.yawRate = 0; c.nitroOn = false; return; }
 
-    c.steer += (steerIn - c.steer) * Math.min(1, dt * (c.isPlayer ? 9 : 6));
+    for (const k of ['slowT', 'stunT', 'shieldT', 'infT', 'megaT']) if (c[k] > 0) c[k] -= dt;
+    c.steer += (steerIn - c.steer) * Math.min(1, dt * 7);
 
     // nitro: once engaged it burns until released or empty. When it runs dry the
     // button must be released, and it re-arms only above NITRO_MIN (no flicker pulses).
+    if (c.infT > 0) { c.nitro = 100; c.needRelease = false; }
     const was = c.nitroOn;
     if (c.nitroOn) {
       if (!wantNitro || c.nitro <= 0) {
@@ -381,9 +637,9 @@ export class Race {
       }
     } else if (wantNitro && c.nitro >= this.nitroMin(c) && !c.needRelease) c.nitroOn = true;
     if (!wantNitro) c.needRelease = false;
-    if (c.nitroOn) c.nitro = Math.max(0, c.nitro - d.nitroDrain * dt);
+    if (c.nitroOn && c.infT <= 0) c.nitro = Math.max(0, c.nitro - d.nitroDrain * dt);
     if (c.launchT > 0) c.launchT -= dt;
-    c.boost = c.nitroOn || c.launchT > 0;
+    c.boost = (c.nitroOn || c.launchT > 0 || c.megaT > 0) && c.stunT <= 0;
     if (c.isPlayer && c.boost && !c.wasBoost) sfx('nitro');
     if (c.isPlayer && wantNitro && !was && !c.nitroOn && c.launchT <= 0 && !c.warnedNitro) {
       c.warnedNitro = true; sfx('bump');
@@ -391,36 +647,115 @@ export class Race {
     if (!wantNitro) c.warnedNitro = false;
     c.wasBoost = c.boost;
 
-    // passive nitro gain
+    // corners: time since the last corner (for corner-exit acceleration) and apex nitro
+    const inCorner = tr.curv[c.idx] > 0.3;
+    c.cornerT = inCorner ? 0 : c.cornerT + dt;
     let gain = 2.5;
     if (d.fx.nitroRegen) gain += 7 * d.fx.nitroRegen;
-    if (c.drift > 0.3 && d.fx.driftNitro) gain += 10 * d.fx.driftNitro * c.drift;
+    if (inCorner && d.fx.driftNitro) gain += 9 * d.fx.driftNitro;
     if (!c.nitroOn) c.nitro = Math.min(100, c.nitro + gain * dt);
-
-    // where are we
-    const pr = tr.project(c.x, c.z, c.idx);
-    c.idx = pr.idx;
-    c.offroad = Math.abs(pr.lateral) > ROAD_W / 2 + 0.6;
+    c.accMul = (c.boost ? 1.9 : 1) * (c.cornerT < 2.5 && d.fx.cornerExit ? 1 + d.fx.cornerExit / 100 : 1);
 
     // slipstream
     c.slip = 0;
-    if (d.fx.slipstream) {
-      for (const o of this.cars) {
-        if (o === c) continue;
-        const dx = o.x - c.x, dz = o.z - c.z;
-        const fwd = dx * Math.sin(c.heading) + dz * Math.cos(c.heading);
-        const side = Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading));
-        if (fwd > 3 && fwd < 18 && side < 2.6) { c.slip = 0.05 * d.fx.slipstream; break; }
-      }
-    }
-    let target = d.top * (c.boost ? d.nitroPower : 1) * (c.offroad ? d.offroad : 1) * (1 + c.slip);
+    if (d.fx.slipstream && this.gapAhead(c, c.lat, 18) < 18) c.slip = 0.05 * d.fx.slipstream;
+    let target = d.top * (c.boost ? d.nitroPower * (c.megaT > 0 ? 1.12 : 1) : 1) * (c.offroad ? d.offroad : 1) * (1 + c.slip);
     if (!c.isPlayer) target *= c.ai.skill * this.rubber(c);
+    if (c.slowT > 0) target *= 0.55;
+    if (c.stunT > 0) target *= 0.3;
+    target = Math.min(target, cap);
+    // traffic: the autopilot will not ram the car right ahead in its lane: change lanes to pass
+    const blocker = this.carAhead(c, c.laneOff, 5 + Math.max(0, c.speed) * 0.12);
+    if (blocker && !c.boost) target = Math.min(target, Math.max(blocker.speed, 4) + 0.3);
     if (c.finished && c.isPlayer) target *= 0.6;
     c.target = target;
+    c.drift = 0;
+  }
 
-    // drift state: hard steering at speed
-    const drifting = Math.abs(c.steer) > 0.7 && c.speed > d.top * 0.55 && !c.offroad;
-    c.drift += ((drifting ? 1 : 0) - c.drift) * Math.min(1, dt * 4);
+  /** autopilot: follow the chosen lane, and brake for corners in time */
+  autoDrive(c, dt) {
+    const tr = this.track, d = c.d;
+    const rate = 6.5 * (1 + 0.3 * (d.fx.laneSwitch || 0));
+    c.laneOff += clamp(LANES[c.lane] - c.laneOff, -rate * dt, rate * dt);
+    const ahead = Math.round((7 + Math.max(0, c.speed) * 0.45) / tr.spacing);
+    const tp = tr.pointAt(c.idx + ahead, c.laneOff);
+    const desired = Math.atan2(tp.x - c.x, tp.z - c.z);
+    const diff = Math.atan2(Math.sin(desired - c.heading), Math.cos(desired - c.heading));
+    let steerIn = clamp(-diff * 3.2, -1, 1);
+    if (c.stunT > 0) steerIn = clamp(steerIn + Math.sin(this.time * 13) * 0.6, -1, 1); // spinning out
+    // corner speed: lateral grip decides the safe speed for each bend ahead
+    const aLat = 19 * d.corner * (1 + (d.fx.cornerEntry || 0) / 100);
+    const look = 25 + Math.max(0, c.speed) * 1.5;
+    let cap = Infinity;
+    for (let x = 0; x <= look; x += 6) {
+      const i = tr.wrap(c.idx + Math.round(x / tr.spacing));
+      const vs = Math.sqrt(aLat * 30 / Math.max(0.02, tr.curv[i]));
+      const va = Math.sqrt(vs * vs + 2 * 22 * x);
+      if (va < cap) cap = va;
+    }
+    return { steerIn, brake: c.speed > cap + 2.5 ? 1 : 0, cap };
+  }
+
+  /** distance (along the track) to the nearest car ahead around lateral position `lat`, or Infinity */
+  gapAhead(c, lat, range) { const o = this.carAhead(c, lat, range); return o ? o._gap : Infinity; }
+  carAhead(c, lat, range) {
+    const L = this.track.length;
+    let best = null, bg = range;
+    for (const o of this.cars) {
+      if (o === c || Math.abs(o.lat - lat) > 2.3) continue;
+      const g = ((o.along - c.along) % L + L) % L;
+      if (g > 0.5 && g < bg) { bg = g; best = o; }
+    }
+    if (best) best._gap = bg;
+    return best;
+  }
+  /** a car beside us in that lane (would block a lane change) */
+  laneBusy(c, lat) {
+    const L = this.track.length;
+    return this.cars.some(o => {
+      if (o === c || Math.abs(o.lat - lat) > 2.3) return false;
+      const g = (((o.along - c.along) % L) + L * 1.5) % L - L / 2;
+      return g > -5 && g < 4;
+    });
+  }
+
+  /** AI (and test autopilot) decisions: lane, nitro and power-ups */
+  aiDecide(c, dt) {
+    const ai = c.ai;
+    ai.timer -= dt;
+    const blocked = this.gapAhead(c, LANES[c.lane], 24) < 24;
+    if ((blocked && ai.timer < 2.2) || ai.timer <= 0) {
+      let best = c.lane, bs = -Infinity;
+      for (let l = 0; l < LANES.length; l++) {
+        if (Math.abs(l - c.lane) > 1 || (l !== c.lane && this.laneBusy(c, LANES[l]))) continue;
+        const sc = Math.min(45, this.gapAhead(c, LANES[l], 45)) + (l === c.lane ? 4 : 0) + Math.random() * 6;
+        if (sc > bs) { bs = sc; best = l; }
+      }
+      c.lane = best;
+      ai.timer = rand(1.8, 4.5);
+    }
+    // nitro on straights; save it for later on the twisty bits
+    const straight = c.cap > c.d.top * 1.25;
+    if (!c.nitroOn) {
+      ai.nitro = c.nitro > ai.nitroAt && straight;
+      if (ai.nitro) ai.nitroAt = rand(30, 85);
+    } else ai.nitro = c.cap > c.speed * 1.1;
+    // power-ups
+    if (c.items.length) {
+      ai.itemT -= dt;
+      if (ai.itemT <= 0) {
+        if (this.aiWantsItem(c, c.items[0])) this.useItem(c);
+        else ai.itemT = 0.4;
+      }
+    }
+  }
+  aiWantsItem(c, id) {
+    const L = this.track.length, waited = -c.ai.itemT;
+    if (id === 'boost' || id === 'infnitro') return c.cap > c.d.top * 1.2 || waited > 6;
+    if (id === 'oil') return this.cars.some(o => o !== c && ((c.along - o.along) % L + L) % L < 30) || waited > 8;
+    if (id === 'missile') return c.place > 1 || this.cars.some(o => o !== c && ((c.along - o.along) % L + L) % L < 60) || waited > 8;
+    if (id === 'shield') return this.projectiles.some(p => p.target === c) || waited > 5;
+    return true;
   }
 
   nitroMin(c) { return Math.max(5, NITRO_MIN - (c.d.fx.nitroMin || 0)); }
@@ -435,7 +770,7 @@ export class Race {
     let vLat = c.vx * sx + c.vz * sz;
 
     // engine / brakes / drag along the heading
-    const acc = d.accel * (c.boost ? 1.9 : 1);
+    const acc = d.accel * (c.accMul || 1);
     if (c.brake) vLong -= 32 * dt * (vLong > 0 ? 1 : 0.4);
     else if (vLong < c.target) vLong += acc * dt * Math.max(0.12, 1 - vLong / (c.target * 1.08));
     else vLong -= (vLong - c.target) * dt * (c.offroad ? 2.2 : 1.2);
@@ -691,31 +1026,19 @@ export class Race {
     }, 2200);
   }
 
+  standings() {
+    return [...this.cars].sort((a, b) => {
+      if (a.finished && b.finished) return a.finishTime - b.finishTime;
+      if (a.finished) return -1; if (b.finished) return 1;
+      return this.progress(b) - this.progress(a);
+    });
+  }
+
   rubber(c) {
     const gap = this.progress(c) - this.progress(this.player);
     if (gap > 120) return 0.94;
     if (gap < -120) return 1.06;
     return 1;
-  }
-
-  aiControl(c, dt) {
-    const tr = this.track, ai = c.ai;
-    ai.timer -= dt;
-    if (ai.timer <= 0) { ai.timer = rand(1.5, 4); ai.target = rand(-ROAD_W * 0.32, ROAD_W * 0.32); }
-    ai.offset += (ai.target - ai.offset) * Math.min(1, dt * 0.8);
-    const ahead = Math.round((8 + c.speed * 0.55) / tr.spacing);
-    const ti = tr.wrap(c.idx + ahead);
-    const tp = tr.pointAt(ti, ai.offset);
-    const desired = Math.atan2(tp.x - c.x, tp.z - c.z);
-    const diff = Math.atan2(Math.sin(desired - c.heading), Math.cos(desired - c.heading));
-    const steerIn = THREE.MathUtils.clamp(-diff * 3.2, -1, 1);
-    // corner speed
-    const curv = Math.max(tr.curv[c.idx], tr.curv[tr.wrap(c.idx + Math.round(20 / tr.spacing))]);
-    const grip = 1.25 - c.d.turn * 0.18;
-    const safe = THREE.MathUtils.clamp(1 - curv * grip, 0.55, 1);
-    const brake = c.speed > c.d.top * safe * 1.08 ? 1 : 0;
-    const wantNitro = c.nitro > 30 && curv < 0.25 && Math.random() < 0.6 ? true : (c.nitroOn && c.nitro > 5 && curv < 0.35);
-    return { steerIn, brake, wantNitro };
   }
 
   updateCamera(dt, snap = false) {
@@ -740,12 +1063,8 @@ export class Race {
 
   updateHud() {
     const p = this.player;
-    const sorted = [...this.cars].sort((a, b) => {
-      if (a.finished && b.finished) return a.finishTime - b.finishTime;
-      if (a.finished) return -1; if (b.finished) return 1;
-      return this.progress(b) - this.progress(a);
-    });
-    this.el.pos.textContent = sorted.indexOf(p) + 1;
+    this.el.pos.textContent = p.place;
+    this.updateItemHud(p);
     this.el.lap.textContent = Math.min(this.event.laps, Math.max(1, p.lap));
     const kmh = Math.round(Math.max(0, p.speed) * 3.6);
     this.el.speed.textContent = kmh;

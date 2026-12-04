@@ -103,7 +103,13 @@ document.addEventListener('visibilitychange', () => {
 
 initUI(api);
 resize();
-if (S.load()) showHub(null); else showSelect();
+if (S.load()) {
+  showHub(null);
+  if (S.state.skillsRefunded) {
+    toast(`🌳 New skill tree! ${S.state.skillsRefunded} skill points refunded`);
+    delete S.state.skillsRefunded; S.save();
+  }
+} else showSelect();
 requestAnimationFrame(loop);
 document.getElementById('loading')?.remove();
 

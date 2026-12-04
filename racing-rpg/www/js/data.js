@@ -65,8 +65,8 @@ export const BRANDS = [
     label: 'Drift & control',
     bonuses: [
       { stats: { handling: 8 }, text: '+8 Handling' },
-      { fx: { offroadResist: 50 }, text: '-50% off-road slowdown' },
-      { fx: { driftNitro: 1 }, text: 'Drifting refills nitro' },
+      { fx: { cornerEntry: 8 }, text: 'Late braking: +8% corner speed' },
+      { fx: { driftNitro: 1 }, text: 'Apex nitro: corners refill nitro' },
     ],
   },
   {
@@ -84,7 +84,7 @@ export const BRANDS = [
     bonuses: [
       { stats: { luck: 8 }, text: '+8 Luck' },
       { fx: { coinPct: 15 }, text: '+15% coins' },
-      { fx: { extraLoot: 1 }, text: 'Extra loot item every race' },
+      { fx: { extraLoot: 1, itemLuck: 1 }, text: 'Lucky boxes: better power-ups + extra loot every race' },
     ],
   },
   {
@@ -92,8 +92,8 @@ export const BRANDS = [
     label: 'Power & toughness',
     bonuses: [
       { stats: { accel: 8 }, text: '+8 Accel' },
-      { fx: { bumpResist: 1 }, text: 'Collisions don\'t slow you down' },
-      { fx: { slipstream: 1 }, text: 'Slipstream: boost behind rivals' },
+      { fx: { cornerExit: 15 }, text: 'Corner exit: +15% acceleration out of corners' },
+      { fx: { armor: 50, bumpResist: 1 }, text: 'Armor: missiles, oil and slowdowns hit 50% softer' },
     ],
   },
   {
@@ -111,7 +111,7 @@ export const BRANDS = [
     bonuses: [
       { stats: { speed: 6, accel: 6 }, text: '+6 Speed, +6 Accel' },
       { fx: { topSpeedPct: 5, xpPct: 15 }, text: '+5% top speed, +15% XP' },
-      { fx: { launch: 1, slipstream: 1, coinPct: 20 }, text: 'Turbo launch, slipstream and +20% coins' },
+      { fx: { launch: 1, slipstream: 1, starterItem: 1, coinPct: 20 }, text: 'Turbo launch, slipstream, a power-up at the start and +20% coins' },
     ],
   },
 ];
@@ -206,15 +206,16 @@ export const THEMES = {
   neon:   { label: 'Neon Night', sky: ['#04050c', '#1a1c38'], ground: '#16171d', fog: '#11121f' },
 };
 
+// layout: see layoutPoints() in track.js (flow = sweeping, tech = hairpins & esses, city = 90-degree street circuit)
 export const EVENTS = [
-  { id: 'e1', name: 'Green Valley Sprint', theme: 'meadow', level: 1,  laps: 2, seed: 11, opponents: 3, diff: 0.70 },
-  { id: 'e2', name: 'Sunset Dunes',        theme: 'desert', level: 2,  laps: 2, seed: 23, opponents: 3, diff: 0.80 },
-  { id: 'e3', name: 'Frostbite Loop',      theme: 'snow',   level: 4,  laps: 3, seed: 37, opponents: 4, diff: 0.88 },
-  { id: 'e4', name: 'Neon Boulevard',      theme: 'neon',   level: 6,  laps: 3, seed: 41, opponents: 4, diff: 0.94 },
-  { id: 'e5', name: 'Canyon Rush',         theme: 'desert', level: 8,  laps: 3, seed: 59, opponents: 5, diff: 1.00 },
-  { id: 'e6', name: 'Alpine Grand Prix',   theme: 'snow',   level: 11, laps: 3, seed: 67, opponents: 5, diff: 1.05 },
-  { id: 'e7', name: 'Midnight Circuit',    theme: 'neon',   level: 14, laps: 3, seed: 83, opponents: 5, diff: 1.10 },
-  { id: 'e8', name: 'Legends Cup',         theme: 'meadow', level: 18, laps: 4, seed: 97, opponents: 5, diff: 1.18 },
+  { id: 'e1', name: 'Green Valley Sprint', theme: 'meadow', level: 1,  laps: 2, seed: 11, opponents: 3, diff: 0.70, layout: { style: 'flow', size: 290, aspect: 1.7, n: 10, wobble: 0.25 } },
+  { id: 'e2', name: 'Sunset Dunes',        theme: 'desert', level: 2,  laps: 2, seed: 23, opponents: 3, diff: 0.80, layout: { style: 'flow', size: 330, aspect: 1.25, n: 13, wobble: 0.45 } },
+  { id: 'e3', name: 'Frostbite Loop',      theme: 'snow',   level: 4,  laps: 2, seed: 37, opponents: 4, diff: 0.88, layout: { style: 'tech', size: 320, aspect: 1.15, n: 16, wobble: 0.4, hairpins: 2 } },
+  { id: 'e4', name: 'Neon Boulevard',      theme: 'neon',   level: 6,  laps: 3, seed: 41, opponents: 4, diff: 0.94, layout: { style: 'city', size: 230, aspect: 1.6, chicanes: 2 } },
+  { id: 'e5', name: 'Canyon Rush',         theme: 'desert', level: 8,  laps: 2, seed: 59, opponents: 5, diff: 1.00, layout: { style: 'tech', size: 400, aspect: 1.5, n: 18, wobble: 0.35, hairpins: 3, rot: 0.8 } },
+  { id: 'e6', name: 'Alpine Grand Prix',   theme: 'snow',   level: 11, laps: 2, seed: 67, opponents: 5, diff: 1.05, layout: { style: 'flow', size: 400, aspect: 1.35, n: 18, wobble: 0.5 } },
+  { id: 'e7', name: 'Midnight Circuit',    theme: 'neon',   level: 14, laps: 2, seed: 83, opponents: 5, diff: 1.10, layout: { style: 'city', size: 260, aspect: 1.45, chicanes: 3, kink: 1, rot: 0.5 } },
+  { id: 'e8', name: 'Legends Cup',         theme: 'meadow', level: 18, laps: 2, seed: 97, opponents: 5, diff: 1.18, layout: { style: 'tech', size: 440, aspect: 1.35, n: 22, wobble: 0.42, hairpins: 4 } },
 ];
 
 // ---------- Skill tree ----------
@@ -222,27 +223,27 @@ export const EVENTS = [
 export const SKILL_BRANCHES = [
   { id: 'power',   label: 'Power',   color: '#ff5a4f' },
   { id: 'control', label: 'Handling', color: '#3fb6ff' },
-  { id: 'fortune', label: 'Luck',   color: '#3ddc84' },
+  { id: 'fortune', label: 'Tactics',   color: '#3ddc84' },
 ];
 export const SKILLS = [
   // Power
   { id: 'p1', branch: 'power', row: 0, label: 'Engine Tune',  desc: '+3 Speed per rank', max: 5, req: null,        eff: r => ({ stats: { speed: 3 * r } }) },
-  { id: 'p2', branch: 'power', row: 1, label: 'Quick Launch',    desc: '+3 Accel per rank',  max: 5, req: ['p1', 2],   eff: r => ({ stats: { accel: 3 * r } }) },
-  { id: 'p3', branch: 'power', row: 2, label: 'Turbo Master',   desc: '+3% top speed per rank', max: 3, req: ['p2', 3], eff: r => ({ fx: { topSpeedPct: 3 * r } }) },
+  { id: 'p2', branch: 'power', row: 1, label: 'Corner Exit',   desc: '+8% acceleration out of corners per rank', max: 3, req: ['p1', 2], eff: r => ({ fx: { cornerExit: 8 * r } }) },
+  { id: 'p3', branch: 'power', row: 2, label: 'Turbo Master',   desc: '+3% top speed per rank', max: 3, req: ['p2', 2], eff: r => ({ fx: { topSpeedPct: 3 * r } }) },
   { id: 'p4', branch: 'power', row: 3, label: 'Nitro Overload',    desc: '+10% nitro power per rank', max: 3, req: ['p3', 2], eff: r => ({ fx: { nitroPowerPct: 10 * r } }) },
   { id: 'p5', branch: 'power', row: 4, label: 'Afterburner',    desc: 'Huge launch boost + full nitro every lap', max: 1, req: ['p4', 3], eff: r => ({ fx: { launch: r, lapRefill: r } }) },
   // Control
-  { id: 'c1', branch: 'control', row: 0, label: 'Sharp Steering',    desc: '+3 Handling per rank', max: 5, req: null,      eff: r => ({ stats: { handling: 3 * r } }) },
-  { id: 'c2', branch: 'control', row: 1, label: 'Grip',       desc: '-15% off-road slowdown per rank', max: 3, req: ['c1', 2], eff: r => ({ fx: { offroadResist: 15 * r } }) },
-  { id: 'c3', branch: 'control', row: 2, label: 'Drift King',  desc: 'Drifting refills nitro (stronger each rank)', max: 3, req: ['c2', 2], eff: r => ({ fx: { driftNitro: r } }) },
+  { id: 'c1', branch: 'control', row: 0, label: 'Late Braking',    desc: '+3% corner speed per rank (brake less into corners)', max: 5, req: null, eff: r => ({ fx: { cornerEntry: 3 * r } }) },
+  { id: 'c2', branch: 'control', row: 1, label: 'Quick Lanes',  desc: 'Faster lane changes (+30% per rank)', max: 2, req: ['c1', 2], eff: r => ({ fx: { laneSwitch: r } }) },
+  { id: 'c3', branch: 'control', row: 2, label: 'Apex Nitro',  desc: 'Corners refill nitro (stronger each rank)', max: 3, req: ['c2', 1], eff: r => ({ fx: { driftNitro: r } }) },
   { id: 'c4', branch: 'control', row: 3, label: 'Slipstream',   desc: 'Boost while driving behind a rival', max: 2, req: ['c3', 2], eff: r => ({ fx: { slipstream: r } }) },
   { id: 'c5', branch: 'control', row: 4, label: 'Ghost Line',    desc: 'Collisions and walls barely slow you', max: 1, req: ['c4', 2], eff: r => ({ fx: { bumpResist: r, wallResist: r } }) },
-  // Fortune
-  { id: 'f1', branch: 'fortune', row: 0, label: 'Lucky',      desc: '+3 Luck per rank', max: 5, req: null,        eff: r => ({ stats: { luck: 3 * r } }) },
-  { id: 'f2', branch: 'fortune', row: 1, label: 'Fast Learner',   desc: '+10% XP per rank', max: 3, req: ['f1', 2],  eff: r => ({ fx: { xpPct: 10 * r } }) },
-  { id: 'f3', branch: 'fortune', row: 2, label: 'Haggler',       desc: '+10% coins per rank', max: 3, req: ['f2', 2], eff: r => ({ fx: { coinPct: 10 * r } }) },
-  { id: 'f4', branch: 'fortune', row: 3, label: 'Treasure Hunter', desc: '+12% extra item chance per rank', max: 3, req: ['f3', 2], eff: r => ({ fx: { lootChance: 12 * r } }) },
-  { id: 'f5', branch: 'fortune', row: 4, label: 'Golden Touch',    desc: 'A win guarantees a rare-or-better item', max: 1, req: ['f4', 3], eff: r => ({ fx: { goldenTouch: r } }) },
+  // Tactics (power-ups) and fortune
+  { id: 'f1', branch: 'fortune', row: 0, label: 'Box Magnet',      desc: 'Better power-ups from boxes (per rank)', max: 3, req: null,  eff: r => ({ fx: { itemLuck: r } }) },
+  { id: 'f2', branch: 'fortune', row: 1, label: 'Armor Plating',   desc: 'Missiles, oil and slowdowns hit 15% softer per rank', max: 3, req: ['f1', 1],  eff: r => ({ fx: { armor: 15 * r } }) },
+  { id: 'f3', branch: 'fortune', row: 2, label: 'Double Pocket',       desc: 'Carry 2 power-ups at once', max: 1, req: ['f2', 2], eff: r => ({ fx: { itemSlots: r } }) },
+  { id: 'f4', branch: 'fortune', row: 3, label: 'Head Start', desc: 'Start every race holding a power-up', max: 1, req: ['f3', 1], eff: r => ({ fx: { starterItem: r } }) },
+  { id: 'f5', branch: 'fortune', row: 4, label: 'Golden Touch',    desc: 'A win guarantees a rare-or-better item, +20% coins', max: 1, req: ['f4', 1], eff: r => ({ fx: { goldenTouch: r, coinPct: 20 * r } }) },
 ];
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 

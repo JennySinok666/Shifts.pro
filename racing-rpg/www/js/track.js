@@ -18,19 +18,18 @@ export function mulberry32(a) {
 }
 
 export class Track {
-  constructor(seed, themeId) {
+  constructor(seed, themeId, layout = {}) {
     this.theme = THEMES[themeId];
     this.themeId = themeId;
     const rnd = mulberry32(seed * 7919 + 13);
     this.rnd = rnd;
-    const n = 9 + (seed % 5);
-    const R = 230;
-    const ctrl = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * (Math.PI / n) * 0.8;
-      const r = R * (0.55 + rnd() * 0.45);
-      ctrl.push(new THREE.Vector3(Math.cos(a) * r * 1.25, 0, Math.sin(a) * r));
+    // try layouts until one does not cross or touch itself
+    let ctrl = null;
+    for (let attempt = 0; attempt < 24 && !ctrl; attempt++) {
+      const pts = layoutPoints(layout, rnd, attempt);
+      if (trackIsClear(pts)) ctrl = pts;
     }
+    if (!ctrl) ctrl = layoutPoints({ style: 'flow', size: 260, n: 10, wobble: 0.2 }, rnd, 0);
     this.curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
     this.length = this.curve.getLength();
     const N = Math.round(this.length / 2);
@@ -520,6 +519,12 @@ export class Track {
     }
   }
 
+  bounds() {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of this.pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+    return { minX, maxX, minZ, maxZ };
+  }
+
   distToRoad(x, z) {
     let bd = Infinity;
     for (let i = 0; i < this.N; i += 3) {
@@ -535,9 +540,10 @@ export class Track {
     const spots = [];
     let tries = 0;
     const minD = ROAD_W / 2 + OFFROAD + (id === 'neon' ? 16 : 4);
-    while (spots.length < 320 && tries < 4000) {
+    const bb = this.bounds(), want = Math.min(560, Math.round(320 * this.length / 1400));
+    while (spots.length < want && tries < want * 14) {
       tries++;
-      const x = (rnd() - 0.5) * 950, z = (rnd() - 0.5) * 800;
+      const x = bb.minX - 150 + rnd() * (bb.maxX - bb.minX + 300), z = bb.minZ - 150 + rnd() * (bb.maxZ - bb.minZ + 300);
       const d = this.distToRoad(x, z);
       if (d < minD || d > 160) continue;
       if (this.noBuild && this.noBuild.some(b => (b.x - x) ** 2 + (b.z - z) ** 2 < b.r * b.r)) continue;
@@ -651,6 +657,71 @@ export class Track {
 
 // ---------- textures ----------
 /** three crossed vertical quads (a classic, cheap volumetric tree) with upward normals so they light evenly */
+/**
+ * Control points for a track layout.
+ *  flow:  sweeping loop (radius noise at several frequencies), `aspect` stretches it into long straights
+ *  tech:  many points and inward dents -> hairpins and esses
+ *  city:  rounded rectangle with 90-degree corners, optional chicanes on the straights
+ */
+function layoutPoints(L, rnd, attempt) {
+  const style = L.style || 'flow', calm = Math.max(0.35, 1 - attempt * 0.04); // later attempts are gentler
+  const size = L.size || 300, aspect = L.aspect || 1.3, rot = (L.rot || 0) + (rnd() - 0.5) * 0.4;
+  const out = [];
+  const push = (x, z) => out.push(new THREE.Vector3(Math.cos(rot) * x - Math.sin(rot) * z, 0, Math.sin(rot) * x + Math.cos(rot) * z));
+  if (style === 'city') {
+    const W = size * aspect, H = size, c = 30;
+    // corners (a short rounding point each side) and straights held straight by extra points, clockwise
+    const corners = [[W, H], [-W, H], [-W, -H], [W, -H]];
+    for (let k = 0; k < 4; k++) {
+      const [x0, z0] = corners[k], [x1, z1] = corners[(k + 1) % 4];
+      const len = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / len, dz = (z1 - z0) / len;
+      const at = (d, off = 0) => push(x0 + dx * d - dz * off, z0 + dz * d + dx * off);
+      at(c);
+      const ch = L.kink ? k >= 1 && k <= (L.chicanes || 0) : k < (L.chicanes || 0);
+      if (ch && len > 300) { // a quick left-right chicane mid straight
+        const m = len * (0.45 + rnd() * 0.1), sh = 16 * calm;
+        at(m - 90); at(m - 30, sh); at(m + 30, sh); at(m + 90);
+      } else { at(len * 0.33); at(len * 0.66); }
+      at(len - c);
+    }
+    // a notch: one side steps inwards (two extra corners), so it is not a plain rectangle
+    if (L.kink) {
+      const sh = H * 0.45 * calm, xa = W * 0.45, xb = -W * 0.1, r = 26;
+      const notch = [[xa + r, H], [xa, H - r], [xa, H - sh + r], [xa - r, H - sh], [xb + r, H - sh], [xb, H - sh + r], [xb, H - r], [xb - r, H]];
+      out.splice(1, 2, ...notch.map(([x, z]) => new THREE.Vector3(Math.cos(rot) * x - Math.sin(rot) * z, 0, Math.sin(rot) * x + Math.cos(rot) * z)));
+    }
+    return out;
+  }
+  const n = L.n || 12, wob = (L.wobble ?? 0.35) * calm;
+  const ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+  const dents = new Set();
+  if (style === 'tech') for (let k = 0; k < (L.hairpins || 2); k++) dents.add(Math.floor(rnd() * n));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * (Math.PI / n) * 0.7;
+    let r = 1 + wob * (0.55 * Math.sin(a * 2 + ph[0]) + 0.35 * Math.sin(a * 3 + ph[1]) + 0.25 * Math.sin(a * 5 + ph[2])) + (rnd() - 0.5) * wob * 0.5;
+    if (dents.has(i)) r *= 0.55 + 0.15 * (1 - calm);
+    r = Math.max(0.35, r) * size;
+    push(Math.cos(a) * r * aspect, Math.sin(a) * r);
+  }
+  return out;
+}
+/** the road (plus run-off and barriers) must never touch another part of itself */
+function trackIsClear(ctrl) {
+  const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
+  const len = curve.getLength(), n = Math.round(len / 6);
+  const pts = curve.getSpacedPoints(n).slice(0, n);
+  const gap = 2 * (ROAD_W / 2 + OFFROAD) + 14, skip = Math.ceil(70 / 6);
+  for (let i = 0; i < n; i++) for (let j = i + skip; j < n; j++) {
+    if (n - (j - i) < skip) continue;
+    const dx = pts[i].x - pts[j].x, dz = pts[i].z - pts[j].z;
+    if (dx * dx + dz * dz < gap * gap) return false;
+  }
+  // no hairpin tighter than ~18 m radius
+  const k = 3, tans = pts.map((_, i) => pts[(i + 1) % n].clone().sub(pts[i]).normalize());
+  for (let i = 0; i < n; i++) if (tans[i].angleTo(tans[(i + k) % n]) > (k * 6) / 18) return false;
+  return true;
+}
+
 function crossQuads(w, h) {
   const geos = [0, Math.PI / 3, (2 * Math.PI) / 3].map(a => new THREE.PlaneGeometry(w, h).translate(0, h / 2 - 0.1, 0).rotateY(a));
   const pos = [], uv = [];
