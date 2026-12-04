@@ -100,12 +100,13 @@ tools/models/            סקריפט ההמרה מ-Blender והגדרות לכ�
 ```
 
 ## מודלי רכב תלת-ממדיים
-שלושה רכבים משתמשים בגוף מפורט שהומר ממודל Blender (השאר בנויים פרוצדורלית):
+ארבעה רכבים משתמשים בגוף מפורט שהומר ממודל Blender (השאר בנויים פרוצדורלית):
 
 | רכב במשחק | מודל מקור | יוצר | רישיון |
 |---|---|---|---|
 | Stallion GT | [Ford Mustang GT](https://blendswap.com/blend/21904) | Blend Swap | CC0 1.0 |
 | R34 Kaze | [Nissan Skyline R34 GT-R](https://blendswap.com/blend/21982) | tikiteyboo | CC-BY 3.0 |
+| MK4 Turbo | [Toyota Supra 1995](https://blendswap.com/blend/20275) | MAC2001 | CC-BY-SA 3.0 |
 | Trail 4x4 | [Jeep Wrangler](https://www.blendswap.com/blends/view/70038) | Gorion | CC-BY-SA 3.0, מסומן כ-fan art: לא לשימוש מסחרי |
 
 הקרדיטים מופיעים גם במשחק: מוסך → Credits.

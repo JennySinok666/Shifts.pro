@@ -13,12 +13,14 @@ export const MODEL_FILES = {
   stallion: { file: 'models/stallion.gltf.json' },
   r34: { file: 'models/r34.gltf.json' },
   jeep: { file: 'models/jeep.gltf.json' },
+  supra: { file: 'models/supra.gltf.json' },
 };
 
 /** attribution shown on the Credits screen (CC-BY requires naming the author) */
 export const MODEL_CREDITS = [
   { car: 'Stallion GT', title: 'Ford Mustang GT', author: null, license: 'CC0 1.0', url: 'https://blendswap.com/blend/21904' },
   { car: 'Trail 4x4', title: 'Jeep Wrangler', author: 'Gorion', license: 'CC-BY-SA 3.0 (fan art, non-commercial)', url: 'https://www.blendswap.com/blends/view/70038' },
+  { car: 'MK4 Turbo', title: 'Toyota Supra 1995', author: 'MAC2001', license: 'CC-BY-SA 3.0', url: 'https://blendswap.com/blend/20275' },
   { car: 'R34 Kaze', title: 'Nissan Skyline R34 GT-R', author: 'tikiteyboo', license: 'CC-BY 3.0', url: 'https://blendswap.com/blend/21982' },
 ];
 
@@ -119,10 +121,12 @@ function addLiveryUV(g) {
     for (let k = Math.max(0, b - 3); k <= Math.min(BINS - 1, b + 3); k++) if (sh[k] > -Infinity) { s += sh[k]; c++; }
     H[b] = c ? s / c : top[b];
   }
-  const uv = new Float32Array(n * 2);
+  const uv = new Float32Array(n * 2), nrm = g.attributes.normal;
   for (let i = 0; i < n; i++) {
     const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i), b = bin(z);
-    const arc = Math.min(x, half[b] * 0.9) + Math.max(0, H[b] - y) + Math.max(0, x - half[b] * 0.9);
+    let arc = Math.min(x, half[b] * 0.9) + Math.max(0, H[b] - y) + Math.max(0, x - half[b] * 0.9);
+    // flat nose / tail faces below the shoulder: keep stripes off them (they would smear into blobs)
+    if (Math.abs(nrm.getZ(i)) > 0.75 && y < H[b] - 0.06) arc = 2.5;
     uv[i * 2] = arc / 2.6;
     uv[i * 2 + 1] = (z + 3) / 6;
   }

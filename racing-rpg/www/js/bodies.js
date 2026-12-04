@@ -289,7 +289,7 @@ function fitMounts(def) {
   const mt = def.mount, top = pr.top, bot = pr.bot;
   // the nose: parts bolt on just behind the tip so splitters tuck under the bumper
   const zf = pr.zmax - 0.12;
-  mt.bumperZ = zf - 0.1;
+  mt.bumperZ = zf - (def.modelFit?.bumperBack ?? 0.1);
   mt.frontBot = bot(pr.zmax - 0.2) + 0.02;
   mt.frontTop = top(pr.zmax - 0.35);
   // wing on the trunk lid, scoop on the hood, fin at the end of the roof
@@ -376,7 +376,8 @@ function interior(g, def) {
 export const BODIES = {
   // ---- Toyota Supra A80 (MK4) inspired ----
   mk4: makeBody({
-    z0: -2.26, z1: 2.26, wheelR: 0.33, tireW: 0.25, track: 0.76, axleF: 1.33, axleR: -1.22, archR: 0.42,
+    z0: -2.235, z1: 2.31, wheelR: 0.333, tireW: 0.25, track: 0.76, axleF: 1.33, axleR: -1.22, archR: 0.42,
+    model: 'supra', modelFit: { z: 0.055, bumperBack: 0.24 },
     halfW: [[-2.26, 0.7], [-2.2, 0.83], [-2.0, 0.89], [-1.3, 0.905], [-0.3, 0.885], [0.7, 0.89], [1.4, 0.9], [1.9, 0.86], [2.15, 0.77], [2.26, 0.6]],
     botY: [[-2.26, 0.38], [-2.05, 0.25], [1.9, 0.22], [2.26, 0.3]],
     topY: [[-2.26, 0.72], [-2.17, 0.86], [-1.95, 0.93], [-1.45, 0.95], [0.6, 0.91], [1.2, 0.84], [1.8, 0.72], [2.15, 0.6], [2.26, 0.5]],
@@ -387,7 +388,7 @@ export const BODIES = {
       wb: 0.8, wt: [[-1.55, 0.58], [0, 0.6], [0.74, 0.66]],
       plateau: [-0.72, 0.2], side: [[-1.12, 0.66]], bpillars: [],
     },
-    hoodZ: 1.55, deckZ: -1.85, roofZ: -0.25, exhaustY: 0.3, stockTips: [[0.5, 0.3], [0.62, 0.3]],
+    hoodZ: 1.55, deckZ: -1.85, roofZ: -0.25, exhaustY: 0.3, stockTips: [[0.52, 0.3]],
     nitroMount: { mode: 'cabin', z: -1.05 }, cabin: { rhd: true },
     extra(g, P, d) {
       const { sp } = d;
