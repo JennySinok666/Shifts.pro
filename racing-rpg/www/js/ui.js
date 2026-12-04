@@ -7,9 +7,9 @@ import {
   CARS, CAR_BY_ID, PAINTS, EVENTS, THEMES, SKILLS, SKILL_BRANCHES, SKILL_BY_ID, CRATES, xpToNext, MAX_LEVEL,
 } from './data.js';
 import { LIVERIES } from './bodies.js';
-import { MODEL_CREDITS } from './models.js';
+import { MODEL_CREDITS, MODEL_FILES, modelFor } from './models.js';
 import * as S from './state.js';
-import { sfx, isMuted, setMuted, unlockAudio } from './audio.js';
+import { sfx, isMuted, setMuted, unlockAudio, getVolume, setVolume } from './audio.js';
 import { fmtTime } from './race.js';
 import { gfx, QUALITIES } from './post.js';
 
@@ -106,8 +106,7 @@ export function showHub(openPanel = panel) {
       </div>
       <div class="coins">🪙 ${st.coins.toLocaleString()}</div>
       <div class="power">💪 ${Math.round(power)}</div>
-      <button class="icon-btn gfx-btn" data-gfx title="Graphics quality">⚙️<small>${QUALITIES[gfx.quality]}</small></button>
-      <button class="icon-btn" data-mute>${isMuted() ? '🔇' : '🔊'}</button>
+      <button class="icon-btn" data-settings title="Settings">⚙️</button>
     </div>
     ${panel ? `<div class="panel" data-panel>${renderPanel(panel)}</div>` : `
       <div class="hub-hint">
@@ -142,8 +141,7 @@ function bindHub() {
     const id = b.dataset.nav;
     showHub(panel === id && b.classList.contains('nav-btn') ? null : id);
   });
-  const gq = $('[data-gfx]'); if (gq) gq.onclick = () => { const ks = Object.keys(QUALITIES); gfx.set(ks[(ks.indexOf(gfx.quality) + 1) % ks.length]); sfx('click'); showHub(); };
-  const m = $('[data-mute]'); if (m) m.onclick = () => { setMuted(!isMuted()); showHub(); };
+  const st = $('[data-settings]'); if (st) st.onclick = () => { sfx('click'); showSettings(); };
   const p = $('[data-panel]');
   if (p) bindPanel(p);
 }
@@ -254,10 +252,6 @@ function bindPanel(p) {
   if (toDealer) toDealer.onclick = () => { shopTab = 'cars'; sfx('click'); showHub('shop'); };
   p.querySelectorAll('[data-livery]').forEach(b => b.onclick = () => { S.state.livery = b.dataset.livery; S.save(); sfx('equip'); showHub('car'); });
   p.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { S.state.paint = b.dataset.paint; S.save(); sfx('equip'); showHub('car'); });
-  const cr = p.querySelector('[data-credits]');
-  if (cr) cr.onclick = () => { sfx('click'); showCredits(); };
-  const reset = p.querySelector('[data-reset]');
-  if (reset) reset.onclick = () => confirmModal('Delete all progress and start over?', () => { S.resetSave(); showSelect(); });
 }
 
 function skillBlockReason(sk) {
@@ -520,8 +514,7 @@ function renderCarPanel() {
     <div class="liveries">${LIVERIES.map(l => `<button class="liv ${st.livery === l.id ? 'on' : ''}" data-livery="${l.id}">${l.label}</button>`).join('')}</div>
     <h3>Stats</h3>
     <p class="muted">Races: ${st.record.races} · Wins: ${st.record.wins} · Podiums: ${st.record.podiums}</p>
-    <button class="btn ghost small" data-credits>📜 Credits</button>
-    <button class="btn danger small" data-reset>🗑️ Start a new game</button>`;
+`;
 }
 
 // ---------------- Results ----------------
@@ -584,6 +577,66 @@ function modal(html, bind) {
   if (bind) bind(m);
 }
 export function closeModal() { const m = $('#modal'); m.classList.remove('open'); m.innerHTML = ''; }
+// ---------------- Settings ----------------
+const QUALITY_INFO = { high: 'Best look: shadows, reflections, anti-aliasing', medium: 'Balanced for most phones', low: 'Fastest: no shadows, lower resolution' };
+function showSettings() {
+  const models = Object.keys(MODEL_FILES), ok = models.filter(id => modelFor(id)).length;
+  const slider = (k, label) => `<label class="set-row"><span>${label}</span>
+    <input type="range" min="0" max="100" step="5" value="${Math.round(getVolume(k) * 100)}" data-vol="${k}"><em data-volv="${k}">${Math.round(getVolume(k) * 100)}%</em></label>`;
+  modal(`<h2>⚙️ Settings</h2>
+    <h3>Graphics</h3>
+    <div class="seg">${Object.entries(QUALITIES).map(([k, l]) => `<button class="seg-btn ${gfx.quality === k ? 'on' : ''}" data-q="${k}">${k === 'medium' ? 'Medium' : l}</button>`).join('')}</div>
+    <p class="muted small" data-qinfo>${QUALITY_INFO[gfx.quality]}</p>
+    <h3>Sound</h3>
+    <label class="set-row"><span>Sound</span><button class="toggle ${isMuted() ? '' : 'on'}" data-mute>${isMuted() ? 'Off' : 'On'}</button></label>
+    ${slider('master', 'Master volume')}
+    ${slider('sfx', 'Effects')}
+    ${slider('engine', 'Engine')}
+    <h3>Game</h3>
+    <p class="muted small">Detailed car models loaded: ${ok}/${models.length}</p>
+    <div class="set-btns">
+      <button class="btn ghost small" data-refresh>🔄 Load latest version</button>
+      <button class="btn ghost small" data-credits>📜 Credits</button>
+    </div>
+    <h3 class="danger-h">Danger zone</h3>
+    <button class="btn danger small" data-reset>🗑️ Reset saved progress</button>
+    <div class="modal-actions"><button class="btn ghost" data-mclose>Close</button></div>`, m => {
+    m.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      gfx.set(b.dataset.q); sfx('click');
+      m.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b));
+      m.querySelector('[data-qinfo]').textContent = QUALITY_INFO[b.dataset.q];
+    });
+    const mu = m.querySelector('[data-mute]');
+    mu.onclick = () => { setMuted(!isMuted()); mu.classList.toggle('on', !isMuted()); mu.textContent = isMuted() ? 'Off' : 'On'; sfx('click'); };
+    m.querySelectorAll('[data-vol]').forEach(r => {
+      r.oninput = () => { setVolume(r.dataset.vol, r.value / 100); m.querySelector(`[data-volv="${r.dataset.vol}"]`).textContent = r.value + '%'; };
+      r.onchange = () => sfx('click');
+    });
+    m.querySelector('[data-refresh]').onclick = () => { sfx('click'); reloadLatest(); };
+    m.querySelector('[data-credits]').onclick = () => { sfx('click'); showCredits(); };
+    m.querySelector('[data-reset]').onclick = () => { sfx('click'); confirmReset(); };
+  });
+}
+
+function confirmReset() {
+  modal(`<h2>⚠️ Are you sure?</h2>
+    <p class="confirm-text">This deletes <b>all</b> your progress: level, coins, cars, parts and skills. The game starts over from the beginning.<br><b>This cannot be undone.</b></p>
+    <div class="modal-actions"><button class="btn danger" data-yes>Yes, delete everything</button><button class="btn ghost" data-mclose>Cancel</button></div>`,
+  m => { m.querySelector('[data-yes]').onclick = () => { closeModal(); S.resetSave(); showSelect(); toast('Progress reset'); }; });
+}
+
+/** drop the offline copy (service worker + caches) and reload, so the newest files are fetched */
+async function reloadLatest() {
+  toast('Loading the latest version…');
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch {}
+  const u = new URL(location.href);
+  u.searchParams.set('v', Date.now());
+  location.replace(u.toString());
+}
+
 function showCredits() {
   modal(`<h2>Credits</h2>
     <p class="muted">Gear Saga · built with three.js (MIT) and Capacitor (MIT).</p>

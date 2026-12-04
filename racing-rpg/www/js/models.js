@@ -30,7 +30,7 @@ export async function preloadModels() {
   const loader = new GLTFLoader();
   await Promise.all(Object.entries(MODEL_FILES).map(async ([id, m]) => {
     try {
-      const gltf = await loader.loadAsync(m.file);
+      const gltf = await loader.parseAsync(await fetchAsGlb(m.file), '');
       const cats = {};
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse(o => {
@@ -46,6 +46,33 @@ export async function preloadModels() {
       console.warn('model', id, 'failed to load, using the built-in body', e);
     }
   }));
+}
+
+/**
+ * The model files are glTF JSON with the binary buffer embedded as base64. Some hosts (the web
+ * artifact viewer) forbid fetching data: URLs, so decode the buffer here and hand the loader a
+ * GLB in memory: no extra request at all.
+ */
+async function fetchAsGlb(url) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(url + ': HTTP ' + res.status);
+  const json = await res.json();
+  const buf = json.buffers[0];
+  const b64 = buf.uri.slice(buf.uri.indexOf(',') + 1);
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  delete buf.uri;
+  buf.byteLength = bin.length;
+  const enc = new TextEncoder().encode(JSON.stringify(json));
+  const jLen = (enc.length + 3) & ~3, bLen = (bin.length + 3) & ~3;
+  const out = new Uint8Array(12 + 8 + jLen + 8 + bLen);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jLen, true); dv.setUint32(16, 0x4E4F534A, true);
+  out.fill(0x20, 20, 20 + jLen); out.set(enc, 20);
+  const o = 20 + jLen;
+  dv.setUint32(o, bLen, true); dv.setUint32(o + 4, 0x004E4942, true);
+  out.set(bin, o + 8);
+  return out.buffer;
 }
 
 function mergeGeos(list) {

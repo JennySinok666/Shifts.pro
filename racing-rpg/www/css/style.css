@@ -75,7 +75,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .xpbar { height: 10px; background: #0008; border-radius: 6px; border: 2px solid var(--ink); overflow: hidden; }
 .xpbar div { height: 100%; background: linear-gradient(90deg, #7c5cff, var(--accent2)); }
 .coins, .power { background: #0007; padding: 6px 12px; border-radius: 20px; font-weight: 800; border: 2px solid #fff2; }
-.topbar .icon-btn.gfx-btn { margin-inline-start: auto; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.topbar [data-settings] { margin-inline-start: auto; font-size: 1.3rem; }
 .gfx-btn small { font-size: 9px; opacity: .8; margin-top: 2px; }
 
 .hub-hint { position: absolute; bottom: 88px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
@@ -326,3 +326,17 @@ body.racing #ui { display: none; }
 .dealer-card.legend { box-shadow: 0 0 0 1px #ffd23f, 0 0 24px rgba(255,200,60,.3); }
 .legend-tag { display: inline-block; margin: 2px 0 6px; padding: 2px 10px; border-radius: 99px; font-weight: 900; font-size: 12px; letter-spacing: .12em; color: #1a1200; background: linear-gradient(90deg, #ffe680, #ffb300, #ffe680); background-size: 200% 100%; animation: legendShine 2.4s linear infinite; }
 @keyframes legendShine { to { background-position: -200% 0; } }
+/* settings */
+.modal-box h3 { margin: 14px 0 6px; font-size: .95rem; opacity: .9; }
+.modal-box .small { font-size: .82rem; margin: 4px 0; }
+.seg { display: flex; gap: 6px; }
+.seg-btn { flex: 1; padding: 9px 6px; border-radius: 12px; border: 2px solid #fff3; background: #0005; color: #fff; font-weight: 800; }
+.seg-btn.on { background: var(--accent, #ffcc00); color: #111; border-color: transparent; }
+.set-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-weight: 700; }
+.set-row > span { flex: 0 0 120px; }
+.set-row input[type=range] { flex: 1; accent-color: #ffcc00; height: 28px; }
+.set-row em { font-style: normal; width: 44px; text-align: end; opacity: .8; font-variant-numeric: tabular-nums; }
+.toggle { margin-inline-start: auto; min-width: 70px; padding: 7px 12px; border-radius: 99px; border: 2px solid #fff3; background: #0006; color: #fff; font-weight: 900; }
+.toggle.on { background: #2fd27a; color: #08210f; border-color: transparent; }
+.set-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.danger-h { color: #ff6b6b; }

@@ -1,6 +1,12 @@
 // Tiny WebAudio synth: sound effects + engine hum (no audio files needed)
-let ctx = null, master = null, engine = null, muted = false;
-try { muted = localStorage.getItem('gearsaga.muted') === '1'; } catch {}
+let ctx = null, master = null, sfxBus = null, engBus = null, engine = null, muted = false;
+// volumes 0..1, saved on the device: master, sound effects, engine
+const vol = { master: 0.8, sfx: 1, engine: 1 };
+try {
+  muted = localStorage.getItem('gearsaga.muted') === '1';
+  Object.assign(vol, JSON.parse(localStorage.getItem('gearsaga.volume') || '{}'));
+} catch {}
+const masterGain = () => (muted ? 0 : vol.master * 0.625);
 
 function ac() {
   if (!ctx) {
@@ -8,8 +14,10 @@ function ac() {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
+    master.gain.value = masterGain();
     master.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = vol.sfx; sfxBus.connect(master);
+    engBus = ctx.createGain(); engBus.gain.value = vol.engine; engBus.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -19,7 +27,13 @@ export function isMuted() { return muted; }
 export function setMuted(m) {
   muted = m;
   try { localStorage.setItem('gearsaga.muted', m ? '1' : '0'); } catch {}
-  if (master) master.gain.value = m ? 0 : 0.5;
+  if (master) master.gain.value = masterGain();
+}
+export function getVolume(k) { return vol[k]; }
+export function setVolume(k, v) {
+  vol[k] = Math.max(0, Math.min(1, v));
+  try { localStorage.setItem('gearsaga.volume', JSON.stringify(vol)); } catch {}
+  if (master) { master.gain.value = masterGain(); sfxBus.gain.value = vol.sfx; engBus.gain.value = vol.engine; }
 }
 
 function tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0) {
@@ -30,7 +44,7 @@ function tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0) {
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master);
+  o.connect(g); g.connect(sfxBus);
   o.start(t); o.stop(t + dur + 0.02);
 }
 function noise(dur, vol = 0.2, freq = 800) {
@@ -42,7 +56,7 @@ function noise(dur, vol = 0.2, freq = 800) {
   const s = c.createBufferSource(); s.buffer = buf;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
   const g = c.createGain(); g.gain.value = vol;
-  s.connect(f); f.connect(g); g.connect(master); s.start();
+  s.connect(f); f.connect(g); g.connect(sfxBus); s.start();
 }
 
 export function sfx(name) {
@@ -69,7 +83,7 @@ export function engineStart() {
   o1.type = 'sawtooth'; o2.type = 'square';
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
   const g = c.createGain(); g.gain.value = 0.05;
-  o1.connect(f); o2.connect(f); f.connect(g); g.connect(master);
+  o1.connect(f); o2.connect(f); f.connect(g); g.connect(engBus);
   o1.start(); o2.start();
   engine = { o1, o2, f, g };
 }
