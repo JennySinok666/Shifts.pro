@@ -7,6 +7,7 @@ import {
   CARS, CAR_BY_ID, PAINTS, EVENTS, THEMES, SKILLS, SKILL_BRANCHES, SKILL_BY_ID, CRATES, xpToNext, MAX_LEVEL,
 } from './data.js';
 import { LIVERIES } from './bodies.js';
+import { MODEL_CREDITS } from './models.js';
 import * as S from './state.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './audio.js';
 import { fmtTime } from './race.js';
@@ -253,6 +254,8 @@ function bindPanel(p) {
   if (toDealer) toDealer.onclick = () => { shopTab = 'cars'; sfx('click'); showHub('shop'); };
   p.querySelectorAll('[data-livery]').forEach(b => b.onclick = () => { S.state.livery = b.dataset.livery; S.save(); sfx('equip'); showHub('car'); });
   p.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { S.state.paint = b.dataset.paint; S.save(); sfx('equip'); showHub('car'); });
+  const cr = p.querySelector('[data-credits]');
+  if (cr) cr.onclick = () => { sfx('click'); showCredits(); };
   const reset = p.querySelector('[data-reset]');
   if (reset) reset.onclick = () => confirmModal('Delete all progress and start over?', () => { S.resetSave(); showSelect(); });
 }
@@ -516,6 +519,7 @@ function renderCarPanel() {
     <div class="liveries">${LIVERIES.map(l => `<button class="liv ${st.livery === l.id ? 'on' : ''}" data-livery="${l.id}">${l.label}</button>`).join('')}</div>
     <h3>Stats</h3>
     <p class="muted">Races: ${st.record.races} · Wins: ${st.record.wins} · Podiums: ${st.record.podiums}</p>
+    <button class="btn ghost small" data-credits>📜 Credits</button>
     <button class="btn danger small" data-reset>🗑️ Start a new game</button>`;
 }
 
@@ -579,6 +583,14 @@ function modal(html, bind) {
   if (bind) bind(m);
 }
 export function closeModal() { const m = $('#modal'); m.classList.remove('open'); m.innerHTML = ''; }
+function showCredits() {
+  modal(`<h2>Credits</h2>
+    <p class="muted">Gear Saga · built with three.js (MIT) and Capacitor (MIT).</p>
+    <h3>3D car models</h3>
+    <ul class="credits">${MODEL_CREDITS.map(c => `<li><b>${esc(c.car)}</b>: based on "${esc(c.title)}"${c.author ? ` by ${esc(c.author)}` : " from Blend Swap"}, ${esc(c.license)}, converted and modified for the game.<br><small>${esc(c.url)}</small></li>`).join('')}</ul>
+    <div class="modal-actions"><button class="btn ghost" data-mclose>Close</button></div>`);
+}
+
 function confirmModal(text, yes) {
   modal(`<p class="confirm-text">${esc(text)}</p><div class="modal-actions"><button class="btn danger" data-yes>Yes</button><button class="btn ghost" data-mclose>Cancel</button></div>`,
     m => { m.querySelector('[data-yes]').onclick = () => { closeModal(); yes(); }; });

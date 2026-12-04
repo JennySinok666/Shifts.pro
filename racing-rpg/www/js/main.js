@@ -9,6 +9,9 @@ import { Race } from './race.js';
 import * as S from './state.js';
 import { CAR_BY_ID, SLOT_IDS } from './data.js';
 import { initUI, showSelect, showHub, showResults, clearUI, toast } from './ui.js';
+import { preloadModels } from './models.js';
+
+await preloadModels();
 
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

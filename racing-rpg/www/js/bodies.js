@@ -8,6 +8,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { M, paintMat, canvasTex } from './look.js';
 import { V, mesh, box, cylZ, cylX, roundBox, profileGeo, tube, beam } from './geom.js';
+import { modelFor, modelSideArc, modelProfile } from './models.js';
 
 const LIV_U = 2.6, LIV_Z = 3.0; // livery texture covers 2.6 m of arc and z in [-3, 3]
 
@@ -244,7 +245,11 @@ function makeBody(spec) {
 
 export function buildBody(g, P, def, livery) {
   const { sp, gs, green } = def;
+  const mdl = def.model && modelFor(def.model);
+  def.hasModel = !!mdl;
+  if (mdl) { def.sideArc = modelSideArc(def.model) ?? def.sideArc; fitMounts(def); }
   const PL = liveryMat('#' + P.color.getHexString(), livery, def) || P;
+  if (mdl) { if (PL !== P) g.userData.liveryMat = PL; modelBody(g, PL, def, mdl); return; }
   if (PL !== P) g.userData.liveryMat = PL;
   // lower shell: paint outside, black underside / wheel wells
   const cz0 = def.cabinZ ? def.cabinZ[0] : green ? green.z0 + 0.08 : 0, cz1 = def.cabinZ ? def.cabinZ[1] : green ? green.z1 - 0.06 : 0;
@@ -272,6 +277,44 @@ export function buildBody(g, P, def, livery) {
   interior(g, def);
   if (green && !def.open) details(g, PL, def);
   def.extra(g, P, def);
+}
+
+/** detailed body converted from a Blender model (models.js), fitted onto this car's wheelbase */
+/** move the equipment mounts from the loft estimate onto the converted model's real surface */
+function fitMounts(def) {
+  if (def._fitted) return;
+  const pr = modelProfile(def.model, def.modelFit);
+  if (!pr) return;
+  def._fitted = true;
+  const mt = def.mount, top = pr.top, bot = pr.bot;
+  // the nose: parts bolt on just behind the tip so splitters tuck under the bumper
+  const zf = pr.zmax - 0.12;
+  mt.bumperZ = zf - 0.1;
+  mt.frontBot = bot(pr.zmax - 0.2) + 0.02;
+  mt.frontTop = top(pr.zmax - 0.35);
+  // wing on the trunk lid, scoop on the hood, fin at the end of the roof
+  mt.spoiler.pos = [0, top(def.deckZ) - 0.01, def.deckZ];
+  def.deck = mt.spoiler.pos;
+  def.hood = [0, top(def.hoodZ) - 0.015, def.hoodZ];
+  if (mt.roofFin) { const rz = mt.roofFin[2]; mt.roofFin = [0, top(rz) - 0.01, rz]; }
+  mt.stacks = [def.deck[1] + 0.3, def.deck[2] + 0.6];
+  // nitro bottles behind the seats: keep them well under the roof line
+  if (mt.nitro.mode === 'cabin') def.nitroTop = top(mt.nitro.z) - 0.12;
+  mt.sill = bot(0) + 0.1;
+}
+
+function modelBody(g, PL, def, mdl) {
+  const mats = {
+    paint: PL, glass: M.glass(), black: M.matteBlack(), trim: M.trim(), chrome: M.chrome(),
+    headlight: M.headlight(), lens: M.lens(), taillight: M.taillight(), indicator: M.indicator(),
+  };
+  const fit = def.modelFit || {};
+  for (const [cat, geo] of Object.entries(mdl.cats)) {
+    const o = mesh(geo, mats[cat] || M.trim(), 0, fit.y || 0, fit.z || 0);
+    if (fit.s) o.scale.setScalar(fit.s);
+    o.castShadow = cat !== 'glass' && cat !== 'lens';
+    g.add(o);
+  }
 }
 
 /** small realism cues every closed car shares: wipers resting on the windshield, fuel filler flap */
@@ -369,7 +412,8 @@ export const BODIES = {
 
   // ---- Nissan Skyline GT-R R34 inspired ----
   r34: makeBody({
-    z0: -2.3, z1: 2.3, wheelR: 0.34, tireW: 0.26, track: 0.765, axleF: 1.4, axleR: -1.265, archR: 0.43, square: 0.6,
+    z0: -2.26, z1: 2.34, wheelR: 0.34, tireW: 0.26, track: 0.74, axleF: 1.4, axleR: -1.265, archR: 0.43, square: 0.6,
+    model: 'r34', modelFit: { z: 0.0675 },
     halfW: [[-2.3, 0.78], [-2.24, 0.86], [-1.9, 0.895], [0, 0.88], [1.6, 0.895], [2.1, 0.86], [2.3, 0.77]],
     botY: [[-2.3, 0.34], [-2.12, 0.25], [2.0, 0.22], [2.3, 0.27]],
     topY: [[-2.3, 0.86], [-2.22, 0.97], [-1.6, 0.995], [-1.15, 0.995], [0.75, 0.95], [1.6, 0.87], [2.18, 0.78], [2.3, 0.62]],
@@ -380,7 +424,7 @@ export const BODIES = {
       wb: 0.8, wt: [[-1.2, 0.66], [0, 0.63], [0.84, 0.69]],
       plateau: [-0.56, 0.3], side: [[-0.98, 0.76]], bpillars: [[-0.47, -0.37]],
     },
-    hoodZ: 1.6, deckZ: -1.85, roofZ: -0.1, exhaustY: 0.32, stockTips: [[0.55, 0.32]],
+    hoodZ: 1.6, deckZ: -1.85, roofZ: -0.1, exhaustY: 0.32, stockTips: [[0.41, 0.33]],
     nitroMount: { mode: 'cabin', z: -0.92 }, cabin: { rhd: true },
     extra(g, P, d) {
       const { sp } = d;
@@ -465,7 +509,8 @@ export const BODIES = {
 
   // ---- Ford Mustang GT (S550) inspired ----
   stallion: makeBody({
-    z0: -2.4, z1: 2.4, wheelR: 0.35, tireW: 0.27, track: 0.8, axleF: 1.48, axleR: -1.24, archR: 0.44,
+    z0: -2.36, z1: 2.43, wheelR: 0.345, tireW: 0.27, track: 0.83, axleF: 1.48, axleR: -1.24, archR: 0.44,
+    model: 'stallion', modelFit: { z: 0.12 },
     halfW: [[-2.4, 0.8], [-2.3, 0.9], [-1.9, 0.955], [-1.2, 0.962], [0, 0.93], [1.2, 0.94], [1.9, 0.9], [2.3, 0.8], [2.4, 0.66]],
     botY: [[-2.4, 0.36], [-2.15, 0.25], [2.1, 0.23], [2.4, 0.32]],
     topY: [[-2.4, 0.9], [-2.32, 0.98], [-1.8, 1.0], [-1.3, 1.0], [0.55, 0.98], [1.2, 0.95], [1.9, 0.87], [2.3, 0.77], [2.4, 0.64]],

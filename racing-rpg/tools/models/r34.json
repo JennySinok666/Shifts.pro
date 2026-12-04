@@ -1,0 +1,8 @@
+{"id":"r34","blend":"../../../models-src/r34/newSKYLINE.blend","out":"../../www/models/r34",
+ "source":{"title":"Nissan Skyline R34 GT-R","url":"https://blendswap.com/blend/21982","license":"CC-BY 3.0","author":"tikiteyboo"},
+ "wheelbase":2.665,"target":42000,"maxSub":1,
+ "exclude":["^Alloy\\.GTR","^BrakeDisc","^Cube(\\.00[1-5])?$","^Sphere$","^Plane(\\.00[0-3]|\\.01[234])?$","^TunnelV2_4$","^GTR_Logo","^NissanBadge$","^SKYLINE$","^Camera","^Lamp","^Light"],
+ "tyres":"^Plane\\.0(08|09|10|11)$",
+ "objcat":{"^(Grille\\.Shrinkwrap|GrilleLower\\.shrinkwrap|Intercooler)$":"black","^(Cylinder|eXHAUSTcAN)$":"chrome","^(RearDiffuser|Fueltankhole|Plane\\.007)$":"trim"},
+ "matmap":{"Paint\\.00[01]":"paint","carpaint":"paint","FrontSpoiler\\.Black":"black","Grille":"trim","Headlight\\.Inner":"black","HeadlightFlashing":"chrome","HeadlightGlass":"lens","Material\\.004":"chrome","Indicators.*":"indicator","Keyhole":"black","GTR_Logo_metallic":"chrome","Rubber\\.Trim":"black","WindowGlass":"glass","Material\\.005":"chrome","Material\\.007":"chrome","SkylineFloat":"trim","Reflectors":"taillight","TailLights":"taillight","TailLight\\.Indicator":"indicator","Logo\\.Metal\\.001":"chrome"},
+ "default":"black"}

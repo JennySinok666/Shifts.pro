@@ -317,3 +317,6 @@ body.racing #ui { display: none; }
 .hud-speed span { position: absolute; left: 0; right: 0; top: 92px; font-size: 1.5rem; z-index: 1; }
 .hud-speed small { position: absolute; left: 0; right: 0; top: 122px; font-size: 0.65rem; z-index: 1; }
 @media (max-height: 420px) { .hud-speed { bottom: 108px; transform: scale(0.82); transform-origin: bottom right; } }
+.credits { padding-left: 18px; margin: 6px 0 12px; font-size: 13px; line-height: 1.45; }
+.credits li { margin-bottom: 8px; }
+.credits small { opacity: .65; word-break: break-all; }

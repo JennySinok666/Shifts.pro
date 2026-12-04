@@ -92,6 +92,28 @@ www/
   js/garage.js           המוסך עם הפלטפורמה המסתובבת
   js/ui.js               כל המסכים והתפריטים
   js/audio.js            אפקטים קוליים וצליל מנוע
+  js/models.js           טעינת גופי רכב מפורטים (.glb), מיפוי ליברי והתאמת נקודות העיגון של החלקים
+  models/*.glb           גופי רכב שהומרו ממודלי Blender
+  vendor/addons/         GLTFLoader של three.js (MIT)
+tools/models/            סקריפט ההמרה מ-Blender והגדרות לכל רכב
 ```
+
+## מודלי רכב תלת-ממדיים
+שני רכבים משתמשים בגוף מפורט שהומר ממודל Blender (השאר בנויים פרוצדורלית):
+
+| רכב במשחק | מודל מקור | יוצר | רישיון |
+|---|---|---|---|
+| Stallion GT | [Ford Mustang GT](https://blendswap.com/blend/21904) | Blend Swap | CC0 1.0 |
+| R34 Kaze | [Nissan Skyline R34 GT-R](https://blendswap.com/blend/21982) | tikiteyboo | CC-BY 3.0 |
+
+הקרדיטים מופיעים גם במשחק: מוסך → Credits.
+
+### המרת מודל חדש
+1. מורידים את קובץ ה-.blend ומחלצים אותו מחוץ לריפו (`../models-src/<car>/`).
+2. מעתיקים את `tools/models/r34.json` ומעדכנים: אובייקטים להסרה (`exclude`: גלגלים, לוגואים, רצפה), צמיגים (`tyres`, למדידת הגלגלים), ומיפוי חומרים לקטגוריות (`matmap`: paint/glass/black/trim/chrome/headlight/lens/taillight/indicator).
+3. מריצים מתוך `tools/models` עם Blender 4+ או עם חבילת `bpy` של פייתון:
+   `python -I convert.py -- mycar.json`
+   הסקריפט מאחד את המשים, מפשט ל-~42 אלף משולשים, מייצא GLB וקובץ JSON עם מידות הגלגלים, הסרן והרוחב.
+4. מוסיפים את הקובץ ל-`MODEL_FILES` ב-`js/models.js`, ובגוף ב-`js/bodies.js` מגדירים `model` ו-`modelFit`, ומעדכנים את המידות (`wheelR`, `track`, `axleF/axleR`, `z0/z1`) לפי ה-JSON.
 
 כלי בדיקה: `?autopilot=1&fast=8` בכתובת גורם לרכב לנסוע לבד ומאיץ את הסימולציה.

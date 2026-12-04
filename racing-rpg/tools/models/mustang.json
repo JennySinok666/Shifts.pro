@@ -1,0 +1,8 @@
+{"id":"stallion","blend":"../../../models-src/mustang/mustang gt blendswap.blend","out":"../../www/models/stallion",
+ "source":{"title":"Ford Mustang GT","url":"https://blendswap.com/blend/21904","license":"CC0","author":"BlendSwap #21904"},
+ "wheelbase":2.72,"target":42000,
+ "exclude":["^Circle\\.00[2-5]$","^Wheel","^Plane\\.0(29|30|32|35)$","^Text","^Gt symbol$","^Curve(\\.00[23])?$","^Plane\\.00[35]$","^Camera$","^Lamp$"],
+ "tyres":"^Plane\\.0(28|31|33|34)$",
+ "ratio":{"Circle":0.04,"Circle.001":0.04},
+ "matmap":{"Car paint":"paint","Windows":"glass","Black plastic":"black","Black":"black","Orange.*":"indicator","Light":"headlight","White":"headlight","Red.*":"taillight","chrome.*":"chrome","Glass.*":"lens"},
+ "default":"black"}

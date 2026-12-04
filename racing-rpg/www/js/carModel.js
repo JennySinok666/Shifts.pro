@@ -195,7 +195,7 @@ function buildSpoiler(def, item, ud) {
 function buildBumper(def, item, ud) {
   if (!item) return null;
   const g = new THREE.Group();
-  g.position.set(0, 0, def.front);
+  g.position.set(0, 0, def.mount.bumperZ ?? def.front);
   const { main, led, b, idx, look } = brandMats(item, ud);
   const W = def.halfW * 2;
   // heights are authored for a low sports car (nose 0.22 .. 0.9 m) and remapped to this car's nose
@@ -308,7 +308,7 @@ function buildNitro(def, item, ud) {
   const ring = (gb, r, len) => { if (glow && look !== 5) gb.add(mesh(new THREE.TorusGeometry(r + 0.003, 0.006, 6, 20).rotateY(Math.PI / 2), led, 0, 0, 0)); };
   if (nm.mode === 'cabin') {
     // standing upright behind the front seats, visible through the windows
-    const z = nm.z, y = def.sp.beltY(z) - 0.1;
+    const z = nm.z, y = def.nitroTop != null ? Math.min(def.sp.beltY(z) - 0.1, def.nitroTop - 0.52) : def.sp.beltY(z) - 0.1;
     g.position.set(0, y, z);
     for (let i = 0; i < n + 1; i++) {
       const b = bottle(look, main, led, 0.42, 0.09);
@@ -348,7 +348,10 @@ function buildExhaust(def, item, ud) {
       pts.push(V(x, py + len / 2, pz));
     }
   };
-  if (!item) for (const [tx, ty] of def.stockTips || [[0.55, y]]) tip(tx, ty, z, 0.048, M.chrome(), 0.2);
+  if (!item) for (const [tx, ty] of def.stockTips || [[0.55, y]]) {
+    // detailed model bodies already have their own factory tailpipes: only keep the flame points
+    if (def.hasModel) pts.push(V(tx, ty, z - 0.08)); else tip(tx, ty, z, 0.048, M.chrome(), 0.2);
+  }
   else {
     const { main, led, b, idx, look } = brandMats(item, ud);
     const tw = Math.min(0.62, def.halfW - 0.3); // keep tips inside narrow tails
