@@ -276,8 +276,10 @@ select{font:inherit;color:inherit;width:100%;min-height:50px;border-radius:var(-
 .th{background:var(--card);color:var(--ink)}.th[aria-pressed=true]{box-shadow:0 0 0 1.5px var(--acc)}
 /* the falling days pass behind the menu bar, exactly where they will lie afterwards */
 .drop .tabs{z-index:32}
-.tabs{transition:opacity .45s ease,transform .5s var(--spring)}.moving .tabs{opacity:.14;transition-duration:.16s,.5s}
+.tabs{transition:opacity .18s ease-out,transform .5s var(--spring)}.moving .tabs{opacity:.14;transition-duration:.14s,.5s}
 .themes{grid-template-columns:repeat(3,1fr);gap:10px}.th .pv{height:92px}.th b,.th small{padding-inline:10px}
+/* like any phone app: pressing long never selects the text of buttons and titles, only what is typed in a field */
+.app{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.app input,.app textarea{user-select:text;-webkit-user-select:text}.held .sheet,.held .dim{pointer-events:none}
 
 </style>
 </head>
@@ -608,9 +610,9 @@ function navSync(){if(depth()>0&&!guard)try{history.pushState({sp:1},'');guard=t
 function goBack(){if(askEnd)return askEnd(false);if(viewerOpen())return window.closeViewer();if(!$('ps').hidden)return;if(stack.length)return closeSheet();if(isOn('wiz'))return wizBack();if(pgs.length)return popPage();if(tab)show(0)}
 window.addEventListener('popstate',()=>{guard=false;if(askEnd||!$('ps').hidden||depth()>0){goBack();if(askEnd||!$('ps').hidden)try{history.pushState({sp:1},'');guard=true}catch(e){}else navSync()}else history.back()});
 
-/* ---- titles shrink; the menu bar fades while a finger scrolls the page and returns when it stops ---- */
-let fadeT=0;
-function watch(v){v.querySelectorAll('.scroll').forEach(s=>{let l=s.scrollTop,u=false;const by=()=>{u=true},f=()=>{const y=s.scrollTop;s.parentNode.classList.toggle('scrolled',y>46);if(!u){l=y;return}if(Math.abs(y-l)>8){app.classList.add('moving');l=y}clearTimeout(fadeT);fadeT=setTimeout(()=>{u=false;app.classList.remove('moving')},190)};s.addEventListener('touchmove',by,{passive:true});s.addEventListener('wheel',by,{passive:true});s.addEventListener('scroll',f,{passive:true});s.parentNode.classList.toggle('scrolled',l>46)})}
+/* ---- titles shrink; the menu bar fades while a finger scrolls the page and returns the moment it lifts ---- */
+let fadeT=0,byHand=0;const barBack=()=>{clearTimeout(fadeT);byHand=0;app.classList.remove('moving')};for(const n of['touchend','touchcancel'])document.addEventListener(n,barBack,{capture:true,passive:true});
+function watch(v){v.querySelectorAll('.scroll').forEach(s=>{let l=s.scrollTop;const f=()=>{const y=s.scrollTop;s.parentNode.classList.toggle('scrolled',y>46);if(!byHand){l=y;return}if(Math.abs(y-l)>8){app.classList.add('moving');l=y}clearTimeout(fadeT);fadeT=setTimeout(barBack,byHand)};s.addEventListener('touchmove',()=>{byHand=900},{passive:true});s.addEventListener('wheel',()=>{byHand=130},{passive:true});s.addEventListener('scroll',f,{passive:true});s.parentNode.classList.toggle('scrolled',l>46)})}
 const shell=(x,h)=>`<div class="mini">${x}</div><div class="scroll"><h1 class="big">${x}</h1>${h}</div>`;
 
 /* ---- tab bar with a draggable bubble ---- */
@@ -716,7 +718,8 @@ function entrySheet(d,x){const ds=key(d),lv=x&&(x.kind==='l'||x.kind==='s');let 
 let hp=null;const drop=()=>{if(hp){clearTimeout(hp.t);hp.b.classList.remove('hold');hp=null}};
 app.addEventListener('click',e=>{if(e.target.closest('[data-eye]')){if(!seen&&!(rateNow()>0))toast(t('הזן שכר לשעה בהגדרות כדי לקבל תחזית שכר.'));reveal(!seen);return}const g=e.target.closest('[data-go]');if(g){openSettings(g.dataset.go);return}if(performance.now()<hush)return;const b=e.target.closest('[data-day]');if(b)pick(new Date(+b.dataset.day))});
 const menu=b=>{const d=new Date(+b.dataset.day);hush=performance.now()+900;learned=true;LS.set('spLearned','1');pick(d,1);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}daySheet(d)};
-app.addEventListener('pointerdown',e=>{drop();const b=e.target.closest('[data-day]');if(!b||e.button)return;b.classList.add('hold');hp={b,x:e.clientX,y:e.clientY,t:setTimeout(()=>{drop();menu(b)},450)}});
+const unhold=()=>app.classList.remove('held');for(const n of['pointerup','pointercancel','touchend','touchcancel'])document.addEventListener(n,unhold,true);
+app.addEventListener('pointerdown',e=>{drop();const b=e.target.closest('[data-day]');if(!b||e.button)return;b.classList.add('hold');hp={b,x:e.clientX,y:e.clientY,t:setTimeout(()=>{drop();/* the finger is still down where the menu opens: the menu ignores it until it lifts */app.classList.add('held');setTimeout(unhold,1500);menu(b)},450)}});
 app.addEventListener('pointermove',e=>{if(hp&&Math.hypot(e.clientX-hp.x,e.clientY-hp.y)>10)drop()});
 ['pointerup','pointercancel'].forEach(n=>app.addEventListener(n,()=>{if(hush>performance.now())hush=performance.now()+350;drop()}));
 app.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-day]');if(!b)return;e.preventDefault();if(e.pointerType!=='touch'&&!stack.length)menu(b)});
