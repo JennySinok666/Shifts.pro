@@ -280,6 +280,32 @@ select{font:inherit;color:inherit;width:100%;min-height:50px;border-radius:var(-
 .themes{grid-template-columns:repeat(3,1fr);gap:10px}.th .pv{height:92px}.th b,.th small{padding-inline:10px}
 /* like any phone app: pressing long never selects the text of buttons and titles, only what is typed in a field */
 .app{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.app input,.app textarea{user-select:text;-webkit-user-select:text}.held .sheet,.held .dim{pointer-events:none}
+.over .dim{z-index:22}.over .sheet{z-index:23}.over .toast{z-index:27}
+/* ---- round 2026-12-16: the user's picks D1 W1 B1 T2(T1 look) S1 K1 ---- */
+/* D1 tinted glass days (Glass theme) */
+@supports (background:color-mix(in srgb,red 50%,blue)){
+.glass .day.tm{--c:#ffc23d}.glass .day.te{--c:#ff8a5c}.glass .day.tn{--c:#5458e0}.glass .day.to{--c:#4fc97e}.glass .day.tv{--c:#4ab8f2}.glass .day.ts{--c:#f7709c}.glass.dark .day.tn{--c:#5d61f2}
+.glass .day:is(.tm,.te,.tn,.to,.tv,.ts,.tc){color:var(--ink);background:linear-gradient(172deg,color-mix(in srgb,var(--c) 72%,#fff),color-mix(in srgb,var(--c) 58%,#ffffff1a));border:1px solid color-mix(in srgb,var(--c) 40%,#fff);box-shadow:inset 0 1.5px 0 #ffffffd9,inset 0 -6px 12px color-mix(in srgb,var(--c) 45%,transparent),0 6px 14px color-mix(in srgb,var(--c) 38%,transparent),0 1px 2px #0a12261a}
+.glass .day.tm{--k:var(--mi)}.glass .day.te{--k:var(--ei)}.glass .day.tn{--k:var(--ni)}.glass .day.to{--k:var(--oi)}.glass .day.tv{--k:var(--vi)}.glass .day.ts{--k:var(--si)}.glass .day.tc{--k:var(--ci)}
+.glass.dark .day:is(.tm,.te,.tn,.to,.tv,.ts,.tc){color:var(--k);background:linear-gradient(172deg,color-mix(in srgb,var(--c) 90%,#fff),color-mix(in srgb,var(--c) 80%,#0a1226));border-color:color-mix(in srgb,var(--c) 55%,#fff);box-shadow:inset 0 1.5px 0 #ffffff8c,inset 0 -6px 12px #00000026,0 6px 18px color-mix(in srgb,var(--c) 42%,transparent)}
+.glass .day:is(.tm,.te,.tn,.to,.tv,.ts,.tc) svg{color:color-mix(in srgb,var(--c) 45%,var(--ink))}.glass.dark .day:is(.tm,.te,.tn,.to,.tv,.ts,.tc) svg{color:color-mix(in srgb,var(--c) 35%,var(--k))}.glass.dark .day.tm{--k:#3d2800}.glass.dark .day.te{--k:#3b0f00}.glass.dark .day.tn{--k:#fff}.glass.dark .day.to{--k:#053d1c}.glass.dark .day.tv{--k:#00304d}.glass.dark .day.ts{--k:#44001a}.glass.dark .day.past:not(.tod){opacity:.86}
+.glass .day.tx{background:#ffffff66;border:1px solid #ffffff9c;box-shadow:inset 0 1px 0 #fff!important}.glass.dark .day.tx{background:#ffffff0a;border-color:#ffffff24;box-shadow:inset 0 1px 0 #ffffff59!important}
+.glass .day.past:not(.tod){opacity:.8}}
+/* W1 floating glass window */
+.glass{--si2:10px;--ssh:inset 0 1px 0 #fff,0 -4px 30px #0a12261f,0 24px 60px #0a122640}.glass.dark{--ssh:inset 0 1px 0 #ffffff3d,0 24px 60px #000a}
+/* B1 solid capsule: frosted second buttons get a light rim */
+.glass :is(.sec,.rnd){border:1px solid #ffffffb5}.glass.dark :is(.sec,.rnd){border-color:#ffffff24}
+/* T2 growing tab with T1's glass lens and name tags */
+.tabs button{flex:1 1 0;min-width:0;transition:color .2s,flex-grow .56s var(--tspring,var(--spring))}.tabs button[aria-current=page]{flex-grow:1.5}
+.lens{width:calc((100% - 10px)/3);transition:none!important}
+/* S1 white pill */
+.glass .seg{background:#0a122621}.glass.dark .seg{background:#ffffff21}
+.glass .seg .pill{box-shadow:0 3px 10px #0a122626,inset 0 1px 0 #fff}.glass.dark .seg .pill{box-shadow:inset 0 1px 0 #ffffff40}
+/* K1 classic switch: green when on, the knob stretches while pressed */
+.glass,.soft{--swon:#34c759}.glass.dark,.soft.dark{--swon:#30d158}
+[aria-checked=true] .sw{background:var(--swon,var(--acc))}
+.sw::after{transition:transform .4s var(--spring),width .2s ease-out}
+[role=switch]:active .sw::after{width:32px}[role=switch][aria-checked=true]:active .sw::after{transform:translateX(calc(var(--d)*16px))}
 
 </style>
 </head>
@@ -584,7 +610,7 @@ const segOn=(root,name,fn)=>{const s=root.querySelector(`[data-seg="${name}"]`);
 /* ---- sheets: a small stack, so one sheet can open another and come back ---- */
 const sh=$('sheet'),tb=$('tabs');let stack=[],from=null,hush=0;
 function paintSheet(){const d=stack[stack.length-1];$('sht').textContent=typeof d.t==='function'?d.t():d.t;$('shs').innerHTML=typeof d.s==='function'?d.s():d.s||'';$('shb').innerHTML=typeof d.h==='function'?d.h():d.h;sh.style.removeProperty('--dy');if(d.on)d.on($('shb'))}
-function sheet(d){if(!stack.length)from=document.activeElement;stack.push(d);paintSheet();$('shb').scrollTop=0;app.classList.add('open','back');$('views').inert=tb.inert=true;navSync()}
+function sheet(d){if(!stack.length)from=document.activeElement;/* opened from the setup or sign-in screen: show it above that screen, not behind it */app.classList.toggle('over',isOn('wiz')||isOn('auth')||isOn('lock'));stack.push(d);paintSheet();$('shb').scrollTop=0;app.classList.add('open','back');$('views').inert=tb.inert=true;navSync()}
 function closeSheet(all){if(!stack.length)return;if(all)stack=[];else stack.pop();if(stack.length)paintSheet();else{app.classList.remove('open','back');$('views').inert=tb.inert=false;try{if(sh.contains(document.activeElement))document.activeElement.blur();if(from&&from.isConnected)from.focus({preventScroll:true})}catch(e){}}navSync()}
 $('dim').onclick=()=>{if(performance.now()>hush)closeSheet(1)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
@@ -617,17 +643,29 @@ const shell=(x,h)=>`<div class="mini">${x}</div><div class="scroll"><h1 class="b
 
 /* ---- tab bar with a draggable bubble ---- */
 const TB=[['cal','משמרות'],['pay','שכר'],['doc','מסמכים'],['set','הגדרות']];
-const dir=()=>rtl()?-1:1,moveLens=()=>{$('lens').classList.remove('drag');$('lens').style.transform=`translateX(${dir()*100*tab}%)`};
-function drawTabs(){tb.setAttribute('aria-label',t('ניווט'));tb.innerHTML='<i class="lens" id="lens"></i>'+TB.map((x,i)=>`<button type="button" data-t="${i}"${i===tab?' aria-current="page"':''}>${I(x[0])}<span>${t(x[1])}</span></button>`).join('');moveLens()}
+/* the chosen tab is 1.5 times wider (TG); the lens is always that wide, so it only slides */
+const TG=1.5,dir=()=>rtl()?-1:1;
+/* one bouncy spring for every theme (the Soft one). When the bubble bounces past an edge, the dock stretches with it instead of the bubble crossing it. */
+const SPZ=.52,SPW=12,SPT=560,spr=x=>{const d=SPW*Math.sqrt(1-SPZ*SPZ);return 1-Math.exp(-SPZ*SPW*x)*(Math.cos(d*x)+SPZ*SPW/d*Math.sin(d*x))};
+let lensX=0,lensA=0;
+const lensGeo=()=>{const W=tb.clientWidth,u=(W-10)/(TB.length-1+TG);return{W,u,max:(TB.length-1)*u}},
+ lensAt=(x,sq)=>{const l=$('lens');if(!l)return;const g=lensGeo(),c=Math.max(0,Math.min(g.max,x)),o=(x-c)*.6;lensX=x;l.style.transform=`translateX(${dir()*c}px)${sq?' scale(1.06,1.12)':''}`;
+  if(Math.abs(o)<.3){tb.style.scale='';tb.style.transformOrigin='';return}tb.style.transformOrigin=((o>0)===rtl()?'right':'left')+' center';tb.style.scale=`${1+Math.abs(o)/g.W} 1`},
+ moveLens=jump=>{cancelAnimationFrame(lensA);const to=tab*lensGeo().u,fr=lensX;if(jump===1||matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(to-fr)<.5)return lensAt(to);
+  const t0=performance.now(),f=n=>{const x=Math.min(1,(n-t0)/SPT);lensAt(x>=1?to:fr+(to-fr)*spr(x));if(x<1)lensA=requestAnimationFrame(f)};lensA=requestAnimationFrame(f)};
+addEventListener('resize',()=>moveLens(1));
+function drawTabs(){tb.setAttribute('aria-label',t('ניווט'));tb.innerHTML='<i class="lens" id="lens"></i>'+TB.map((x,i)=>`<button type="button" data-t="${i}"${i===tab?' aria-current="page"':''}>${I(x[0])}<span>${t(x[1])}</span></button>`).join('');moveLens(1)}
 /* leaving a screen puts it back to its main page */
 function resetTab(i){if(i===0){mi=C();day_=T;drawCal()}else if(i===1){pk=0;drawPay()}else if(i===2){docF={job:'all',kind:'all'};drawDoc()}else{pgs=[];$('v-set').classList.remove('pushing');drawSet()}const s=$('v-'+TB[i][0]).querySelector('.scroll');if(s)s.scrollTop=0}
 function show(i){const was=tab;tab=i;if(seen)reveal(false);if(was!==i){if(was===3)pgs=[];setTimeout(()=>{if(tab!==was)resetTab(was)},260)}
  TB.forEach((x,j)=>{const v=$('v-'+x[0]);v.classList.toggle('on',i===j);v.inert=i!==j});tb.querySelectorAll('button').forEach((b,j)=>j===i?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));moveLens();app.classList.remove('moving');if(i===0)fit();navSync()}
 function tapTab(i){if(i!==tab)return show(i);if(i===3&&pgs.length){pgs=[pgs[0]];return popPage()}const s=$('v-'+TB[i][0]).querySelector('.scroll');if(s)s.scrollTo({top:0,behavior:'smooth'})}
-{let dr=null;const at=e=>{const r=tb.getBoundingClientRect(),w=(r.width-10)/4;return Math.max(0,Math.min(3,(rtl()?r.right-5-e.clientX:e.clientX-r.left-5)/w-.5))};
+{let dr=null;const geo=e=>{const r=tb.getBoundingClientRect(),u=(r.width-10)/(TB.length-1+TG);return{u,p:rtl()?r.right-5-e.clientX:e.clientX-r.left-5}},
+  at=e=>{const b=[...tb.querySelectorAll('[data-t]')],h=b.find(x=>{const q=x.getBoundingClientRect();return e.clientX>=q.left&&e.clientX<=q.right});return h?+h.dataset.t:geo(e).p<0?0:TB.length-1},
+  slide=e=>{const g=geo(e),m=(TB.length-1)*g.u;let x=g.p-TG*g.u/2;return x<0?x*.35:x>m?m+(x-m)*.35:x};
  tb.addEventListener('pointerdown',e=>{dr={x:e.clientX,m:0};try{tb.setPointerCapture(e.pointerId)}catch(_){}});
- tb.addEventListener('pointermove',e=>{if(!dr)return;if(Math.abs(e.clientX-dr.x)>8)dr.m=1;if(dr.m){const l=$('lens');l.classList.add('drag');l.style.transform=`translateX(${dir()*100*at(e)}%) scale(1.1,1.12)`}});
- tb.addEventListener('pointerup',e=>{if(dr){dr=null;tapTab(Math.round(at(e)));moveLens()}});tb.addEventListener('pointercancel',()=>{dr=null;moveLens()});
+ tb.addEventListener('pointermove',e=>{if(!dr)return;if(Math.abs(e.clientX-dr.x)>8)dr.m=1;if(dr.m){cancelAnimationFrame(lensA);lensAt(slide(e),1)}});
+ tb.addEventListener('pointerup',e=>{if(dr){dr=null;tapTab(at(e));moveLens()}});tb.addEventListener('pointercancel',()=>{dr=null;moveLens()});
  tb.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&e.detail===0)tapTab(+b.dataset.t)})}
 
 /* ---- wheels ---- */
@@ -941,7 +979,7 @@ const SP={glass:hasLin?spring(.74,10):'cubic-bezier(.3,1.3,.5,1)',neon:'cubic-be
 {const s=LS.json('spLook');if(s){if(TH.some(x=>x[0]===s.th))LK.th=s.th;if(['auto','light','dark'].includes(s.md))LK.md=s.md;}else{const k=LS.old('shiftSkin'),m=LS.old('shiftTheme');LK.th={soft:'soft',neon:'neon'}[k]||'glass';if(m==='dark'||m==='light')LK.md=m}}
 function saveLook(){LS.set('spLook',JSON.stringify(LK));applyLook()}
 function applyLook(light){const c=app.classList,dk=LK.md==='auto'?mq.matches:LK.md==='dark',r=document.documentElement;TH.forEach(x=>c.toggle(x[0],x[0]===LK.th));c.toggle('dark',dk);c.toggle('ltr',!rtl());r.lang=LANG;r.dir=rtl()?'rtl':'ltr';r.style.setProperty('--z',Number(S.size)||1);
- const s=app.style,f=FONTS[S.font]&&FONTS[S.font][1];s.setProperty('--spring',SP[LK.th]);s.setProperty('--ease','cubic-bezier(.2,.85,.25,1)');s.setProperty('--fw',Number(S.fontWeight)||400);s.setProperty('--fi',S.fontStyle==='italic'?'italic':'normal');if(f)s.setProperty('--font',f);else s.removeProperty('--font');s.colorScheme=dk?'dark':'light';
+ const s=app.style,f=FONTS[S.font]&&FONTS[S.font][1];s.setProperty('--spring',SP[LK.th]);s.setProperty('--tspring',SP.soft);s.setProperty('--ease','cubic-bezier(.2,.85,.25,1)');s.setProperty('--fw',Number(S.fontWeight)||400);s.setProperty('--fi',S.fontStyle==='italic'?'italic':'normal');if(f)s.setProperty('--font',f);else s.removeProperty('--font');s.colorScheme=dk?'dark':'light';
  const bg=getComputedStyle(app).getPropertyValue('--bg').trim();document.body.style.background=bg;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg;try{const B=native()&&Capacitor.Plugins.StatusBar;if(B){B.setStyle({style:dk?'DARK':'LIGHT'});B.setBackgroundColor({color:bg})}}catch(e){}if(!light)drawAll()}
 mq.addEventListener('change',()=>applyLook());
 function setLang(l){LANG=l;S.lang=l;LS.set('shiftLang',l);syncTypes();save();/* on the sign-in and setup screens the app behind is drawn later, so the switch feels instant */const b=isOn('auth')||isOn('wiz');applyLook(b);drawTabs();drawAuth()}
